@@ -22,8 +22,9 @@ export function Popover({ anchor, onClose, children, cover, className = '', alig
     if (fixed) el.style.width = `${fixed}px`
     const w = fixed || el.offsetWidth
     const h = el.offsetHeight
-    let left = align === 'right' ? r.right - w : r.left
-    let top = cover ? r.top : r.bottom + 4
+    let left = align === 'right' ? r.right - w : align === 'side' ? r.right + 4 : r.left
+    let top = cover || align === 'side' ? r.top : r.bottom + 4
+    if (align === 'side' && left + w > window.innerWidth - 8) left = r.left - 4 - w
     if (left + w > window.innerWidth - 8) left = window.innerWidth - 8 - w
     if (left < 8) left = 8
     if (top + h > window.innerHeight - 8) top = cover ? Math.max(8, window.innerHeight - 8 - h) : Math.max(8, r.top - 4 - h)

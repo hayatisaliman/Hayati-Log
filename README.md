@@ -2,19 +2,36 @@
 
 ![Hayati Log](docs/hero.png)
 
-**A daily log, time tracker and life report in one desktop app.**
-Plan your day, see where your time really goes, and spot the patterns behind your good and bad days, all on your own computer.
+**Log one row a day. Get a dozen reports for free.**
+Write down your plan, state, sleep and to-dos once. Hayati Log turns that single row into sleep charts, work vs rest, cycle-phase moods, procrastination patterns and quarterly trends. No extra tracking, no five apps, all on your own computer.
 
 > **TL;DR**
-> - 📝 Simple log. One row per day: plan, to-dos, mood, sleep, habits
-> - ⏱️ A stopwatch, timer and note that lives in your **Mac menu bar** (Windows version less tested)
+> - 📝 **One row per day**: plan, to-dos, state, sleep, habits, notes
+> - 📊 **That row feeds every report**: monthly, quarterly, by cycle phase, by habit, by pattern
+> - ⏱️ A stopwatch, timer and note in your **Mac menu bar**. Every run lands on today's row (Windows version less tested)
 > - 🩸 Built-in **menstrual cycle** tracking
-> - 🏷️ **Customisable patterns**: track behaviour, mood, health, lifestyle, anything, with an emoji
-> - 📊 Monthly and quarterly reports that connect it all
+> - 🏷️ **Customisable patterns**: track behaviour, health, lifestyle, anything, with an emoji
 > - 🔒 Your data stays **on your computer**. No account, no cloud.
 > - 💾 Optional: Export to markdown or CSV for **Excel and Google Sheets**
 
 ![Daily log](docs/daily-log.png)
+
+---
+
+## 🔗 One row, many reports
+
+You fill in a day once. The app does the rest:
+
+| You log | You get |
+| --- | --- |
+| Wake up and bedtime | Sleep pattern, average sleep, sleep by cycle phase |
+| State (High / Mid / Low Dopa, Brainfog…) | A daily state line, state mix by cycle phase, quarterly state trend |
+| To-dos you finish, carry or park | Task Patterns: what slips, how long it waits, what slip days have in common |
+| Stopwatch runs | Time blocks, work vs rest hours, time by category and group |
+| Habit checkboxes | Habit totals per month and quarter, Compare Averages |
+| Any column you pick | Shown in the report when you hover a day: turn on **Include report** in its header |
+
+Nothing to set up. Fill in what you like, skip what you don't. The more you log, the sharper the reports get.
 
 ---
 
@@ -36,7 +53,7 @@ Plan your day, see where your time really goes, and spot the patterns behind you
 
 **🩸 Cycle tracking.** Mark your period start; the app counts days, shows phases and flags late periods.
 
-**🧠 Mood and dopamine.** Rate each day. Name the options your way, like *High / Low dopamine* or *Brain fog*.
+**🧠 State and dopamine.** Rate each day with labels you name, like *High / Mid / Low / Super Low Dopa* or *Brainfog*. Labels in the State group join into one line on the report graphs.
 
 **🔁 Reminders.** Daily, weekly or monthly to-dos that appear in your Day Plan on their own.
 
@@ -44,7 +61,7 @@ Plan your day, see where your time really goes, and spot the patterns behind you
 
 **🏷️ Custom patterns.** Track anything with an emoji: 🤕 headaches, 📱 doom-scrolling, 🏝️ holidays.
 
-**📊 Reports.** Monthly and quarterly views of habits, sleep, work vs rest, procrastination and your patterns, also by cycle phase.
+**📊 Reports, built from your rows.** Monthly and quarterly views of habits, sleep, work vs rest, procrastination and your patterns, also by cycle phase. No separate entry: it's all read from the Daily Log.
 
 ![Quarterly report](docs/quarterly-report.png)
 

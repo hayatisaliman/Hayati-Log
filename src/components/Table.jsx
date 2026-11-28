@@ -3,8 +3,11 @@ import { FieldIcon, Icon, IconPicker } from './icons.jsx'
 import { FIELD_TYPES, EDITABLE_TYPES, todosFromText, textToMixed } from '../lib/schema.js'
 import { fmtClock } from '../lib/time.js'
 import { update, findField } from '../lib/store.js'
+
+const REPORT_TYPES = ['text', 'mixed', 'todo', 'multi', 'select']
 import { CellView, CellEditor, InlineEditor, isInline, setCell, freshCopy, copyItems, pasteItems } from './cells.jsx'
 import { InlineHost, Popover, Menu } from './Popover.jsx'
+import { Toggle } from './Settings.jsx'
 
 const READONLY = new Set(['weekday', 'week', 'tracked'])
 
@@ -17,7 +20,7 @@ function copyCell(row, field, cd) {
 
 const pasteCell = (row, field, text) => pasteItems(row.id, field.id, field.type, text, true)
 
-export function Table({ data, rows, view, setView, onOpenBlocks, onNewRow, now, onDeleteRow, focusRow }) {
+export function Table({ data, rows, view, setView, onOpenBlocks, onNewRow, now, onDeleteRow, focusRow, month }) {
   const fields = data.fields.filter((f) => !f.hidden)
   const [sel, setSel] = useState(null)
   const [editing, setEditing] = useState(null)
@@ -37,6 +40,15 @@ export function Table({ data, rows, view, setView, onOpenBlocks, onNewRow, now, 
     const f = Math.max(0, Math.min(fields.length - 1, fieldIndex + df))
     setSel({ row: rows[r].id, field: fields[f].id })
   }
+
+  // open month — today's row in view for the current month, top otherwise
+  useEffect(() => {
+    const wrap = wrapRef.current
+    if (!wrap) return
+    const today = wrap.querySelector('.tr.today')
+    if (today) today.scrollIntoView({ block: 'center', inline: 'nearest' })
+    else for (let el = wrap; el; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0
+  }, [month])
 
   useEffect(() => {
     if (!focusRow) return
@@ -318,7 +330,7 @@ function HeaderMenu({ menu, data, view, setView, onClose }) {
       { icon: 'eye-off', label: 'Hide', run: () => update((d) => { findField(d, field.id).hidden = true }) },
     ]),
     { icon: 'arrows-h', label: field.wide ? 'Default width' : 'Wider', run: () => update((d) => { const f = findField(d, field.id); f.width = f.wide ? 150 : 280; f.wide = !f.wide }) },
-    ...(field.primary || field.id === 'plan' || FIELD_TYPES[field.type]?.computed ? [] : [
+    ...(field.primary || field.id === 'plan' || field.id === 'state' || FIELD_TYPES[field.type]?.computed ? [] : [
       '-',
       { icon: 'x', label: 'Delete property', danger: true, run: () => update((d) => { d.fields = d.fields.filter((f) => f.id !== field.id); for (const r of d.rows) delete r.cells[field.id] }) },
     ]),
@@ -332,11 +344,18 @@ function HeaderMenu({ menu, data, view, setView, onClose }) {
             onFocus={(e) => menu.rename && e.target.select()}
             onKeyDown={(e) => { if (e.key === 'Enter') close() }} />
         </div>
-        <button className="menu-item" disabled={field.primary || field.id === 'plan' || FIELD_TYPES[field.type]?.computed} onClick={(e) => setTypeMenu(e.currentTarget)}>
+        <button className="menu-item" disabled={field.primary || field.id === 'plan' || field.id === 'state' || FIELD_TYPES[field.type]?.computed} onClick={(e) => setTypeMenu(e.currentTarget)}>
           <span className="menu-icon"><FieldIcon type={field.type} /></span>
           <span>Type</span>
           <span className="menu-hint">{FIELD_TYPES[field.type]?.label} ›</span>
         </button>
+        {REPORT_TYPES.includes(field.type) && (
+          <div className="menu-item report-toggle" onClick={() => update((d) => { const f = findField(d, field.id); if (f.report) delete f.report; else f.report = true })}>
+            <span className="menu-icon"><Icon name="chart" /></span>
+            <span>Include report</span>
+            <span className="menu-hint"><Toggle on={!!field.report} onChange={() => {}} /></span>
+          </div>
+        )}
         <div className="menu-sep" />
         <Menu items={items} onPick={close} />
       </div>

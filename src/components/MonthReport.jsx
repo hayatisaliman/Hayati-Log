@@ -40,12 +40,13 @@ export function MonthReport({ data, month, months, setMonth, onOpen, now }) {
   const stateCounts = (stateField?.options || []).map((o) => ({ o, n: rows.filter((r) => (r.cells.state || []).includes(o.id)).length })).filter((x) => x.n).sort((a, b) => b.n - a.n)
 
   const cyc = cycleSummary(data.settings, dates, now.today)
-  const chartOptions = [...(stateField?.options || []), ...(field('exercise') ? [{ id: 'exercise', name: field('exercise').name, color: 'orange', cell: true }] : [])]
+  const chartOptions = [...data.fields.filter((f) => f.report && (f.type === 'multi' || f.type === 'select')).flatMap((f) => (f.options || []).map((o) => ({ ...o, id: `${f.id}:${o.id}`, oid: o.id, fid: f.id, line: o.group ? `${f.id}:${o.group}` : null }))), ...(field('exercise') ? [{ id: 'exercise', oid: 'exercise', name: field('exercise').name, color: 'orange', cell: true }] : [])]
   const workGroup = data.groups.find((g) => g.id === 'work')
   const restGroup = data.groups.find((g) => g.id === 'rest')
   const groupMins = (d, id) => (byDate[d] ? byDate[d].blocks.reduce((t, b) => t + (groupShares(data, b, blockDur(byDate[d], b))[id] || 0), 0) : 0)
   const rowOf = Object.fromEntries(data.rows.map((r) => [r.date, r]))
-  const notesOf = (d) => ['friction', 'rest'].map((id) => field(id) && byDate[d] && textOf(byDate[d], id) ? { label: field(id).name, text: textOf(byDate[d], id) } : null).filter(Boolean)
+  const reportFields = data.fields.filter((f) => f.report && ['text', 'mixed', 'todo'].includes(f.type))
+  const notesOf = (d) => (byDate[d] ? reportFields.map((f) => textOf(byDate[d], f.id) ? { label: f.name, text: textOf(byDate[d], f.id) } : null).filter(Boolean) : [])
   const extras = dates.map((d) => ({
     sleep: sleepOn(rowOf, d),
     start: byDate[d]?.cells.start ?? null,
@@ -219,7 +220,21 @@ function Tile({ label, value, sub }) {
   )
 }
 
-function StateChart({ dates, byDate, options, extras, workName, workColor, restName, restColor, settings, today, bind }) {
+// hasTag — chart option on a day row; o.fid/o.oid from chartOptions, o.cell for checkbox lanes
+const hasTag = (row, o) => { if (!row) return false; const v = row.cells[o.cell ? o.oid : o.fid]; return o.cell ? !!v : Array.isArray(v) ? v.includes(o.oid) : v === o.oid }
+
+// laneOrder — labels in a group sit together at the first member's place, so each group draws as one joined line
+function laneOrder(options) {
+  const out = []
+  for (const o of options) {
+    if (out.includes(o)) continue
+    if (o.line) out.push(...options.filter((x) => x.line === o.line))
+    else out.push(o)
+  }
+  return out
+}
+
+function StateChart({ dates, byDate, options: rawOptions, extras, workName, workColor, restName, restColor, settings, today, bind }) {
   const ref = useRef(null)
   const [w, setW] = useState(600)
   const [hover, setHover] = useState(null)
@@ -229,6 +244,7 @@ function StateChart({ dates, byDate, options, extras, workName, workColor, restN
     ro.observe(ref.current)
     return () => ro.disconnect()
   }, [])
+  const options = laneOrder(rawOptions)
   const LANE = 30, L = 92, R = 12, T = 12, AX = 30, BAR = 34
   const workTop = T + options.length * LANE + 14
   const baseY = workTop + BAR + 6
@@ -238,16 +254,19 @@ function StateChart({ dates, byDate, options, extras, workName, workColor, restN
   const bw = Math.max(3, Math.min(10, ((w - L - R) / Math.max(1, dates.length - 1)) * 0.55))
   const workMax = Math.max(8 * 60, ...extras.map((x) => x.work + x.rest))
   const tight = (w - L - R) / Math.max(1, dates.length - 1) < 20
-  const levelIds = options.filter((o) => /dopa|fog/i.test(o.name)).map((o) => o.id)
-  const isLevel = (o) => !levelIds.length || levelIds.includes(o.id)
+  const lineOf = (o) => o.line || null
+  const lines = [...new Set(options.map(lineOf).filter(Boolean))]
+  const isLevel = (o) => lineOf(o) != null
   const days = dates.map((d) => {
-    const tags = options.map((o, k) => ({ o, k })).filter(({ o }) => (o.cell ? !!byDate[d]?.cells[o.id] : (byDate[d]?.cells.state || []).includes(o.id)))
+    const tags = options.map((o, k) => ({ o, k })).filter(({ o }) => hasTag(byDate[d], o))
     const c = d <= today ? cycleInfo(d, settings) : null
-    return { d, tags, main: tags.find(({ o }) => isLevel(o))?.k, period: c?.phase === 'Period', cyc: c }
+    return { d, tags, main: Object.fromEntries(lines.map((g) => [g, tags.find(({ o }) => lineOf(o) === g)?.k])), period: c?.phase === 'Period', cyc: c }
   })
   const segs = []
-  let prev = null
-  days.forEach((x, i) => { if (x.main == null) return; if (prev != null) segs.push([prev, i]); prev = i })
+  for (const g of lines) {
+    let prev = null
+    days.forEach((x, i) => { const k = x.main[g]; if (k == null) return; if (prev != null) segs.push({ g, a: prev, b: i, ka: days[prev].main[g], kb: k }); prev = i })
+  }
   const move = (e) => {
     const rx = e.clientX - e.currentTarget.getBoundingClientRect().left
     const i = Math.max(0, Math.min(dates.length - 1, Math.round(((rx - L) / (w - L - R)) * (dates.length - 1))))
@@ -279,14 +298,14 @@ function StateChart({ dates, byDate, options, extras, workName, workColor, restN
         {extras.map((x, i) => x.work > 0 && <rect key={'w' + i} x={px(i) - bw / 2} y={workTop + BAR - ((x.work + x.rest) / workMax) * BAR - (x.rest > 0 ? 1 : 0)} width={bw} height={(x.work / workMax) * BAR} rx="2" fill={workColor} />)}
         {hover != null && <line className="lc-cross" x1={px(hover)} x2={px(hover)} y1={T} y2={baseY} />}
         <defs>
-          {segs.map(([a, b]) => (
-            <linearGradient key={a} id={`lc-g-${uid}-${a}`} gradientUnits="userSpaceOnUse" x1={px(a)} y1={py(days[a].main)} x2={px(b)} y2={py(days[b].main)}>
-              <stop offset="0" stopColor={COLORS[options[days[a].main].color]} />
-              <stop offset="1" stopColor={COLORS[options[days[b].main].color]} />
+          {segs.map(({ g, a, b, ka, kb }, n) => (
+            <linearGradient key={n} id={`lc-g-${uid}-${n}`} gradientUnits="userSpaceOnUse" x1={px(a)} y1={py(ka)} x2={px(b)} y2={py(kb)}>
+              <stop offset="0" stopColor={COLORS[options[ka].color]} />
+              <stop offset="1" stopColor={COLORS[options[kb].color]} />
             </linearGradient>
           ))}
         </defs>
-        {segs.map(([a, b]) => <line key={a} className={`lc-line ${b - a > 1 ? 'gap' : ''}`} style={{ stroke: `url(#lc-g-${uid}-${a})` }} x1={px(a)} y1={py(days[a].main)} x2={px(b)} y2={py(days[b].main)} />)}
+        {segs.map(({ a, b, ka, kb }, n) => <line key={n} className={`lc-line ${b - a > 1 ? 'gap' : ''}`} style={{ stroke: `url(#lc-g-${uid}-${n})` }} x1={px(a)} y1={py(ka)} x2={px(b)} y2={py(kb)} />)}
         {days.map((x, i) => x.tags.map(({ o, k }) => <circle key={x.d + o.id} cx={px(i)} cy={py(k)} r={hover === i ? 5.5 : 4} fill={COLORS[o.color]} stroke="var(--surface)" strokeWidth="2" />))}
       </svg>
       <div className="legend lc-legend">
@@ -361,7 +380,7 @@ function PhaseTable({ dates, byDate, options, extras, workName, restName, settin
   const cols = PHASE_COLS.map(([phase, abbr]) => ({ phase, abbr, days: info.filter((x) => x.c?.phase === phase) })).filter((c) => c.days.length)
   if (!cols.length) return null
   const color = (phase) => COLORS[info.find((x) => x.c?.phase === phase).c.color]
-  const has = (o, d) => (o.cell ? !!byDate[d]?.cells[o.id] : (byDate[d]?.cells.state || []).includes(o.id))
+  const has = (o, d) => hasTag(byDate[d], o)
   const totalOf = (days, get) => { const t = days.reduce((a, x) => a + get(extras[x.i]), 0); return t ? fmtDuration(t) : '—' }
   const sleepOf = (days) => { const v = avg(days.map((x) => extras[x.i].sleep?.m).filter((m) => m != null)); return v == null ? '—' : fmtDuration(Math.round(v)) }
   return (

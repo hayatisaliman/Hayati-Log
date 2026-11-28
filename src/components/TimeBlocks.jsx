@@ -386,8 +386,12 @@ function BlockRow({ b, dur, data, row, rowId, boundary, isRunning, autoFocus, on
       <AutoText value={b.text} placeholder="" autoFocus={autoFocus} onCommit={(text) => editBlocks(rowId, (r) => {
         const x = r.blocks.find((y) => y.id === b.id)
         x.text = text
-        const e = x.syncItem && findEntry(r, x.syncItem)
-        if (e && text.trim()) e.item.text = text.trim()
+        const link = x.syncItem || x.todo
+        const e = link && findEntry(r, link)
+        if (e && text.trim()) {
+          e.item.text = text.trim()
+          for (const y of r.blocks) if (y.todo === link) y.text = text
+        }
         if (x.syncText && text.trim()) {
           const lines = textLines(r.cells[x.syncText.field])
           const i = lines.indexOf(x.syncText.line)

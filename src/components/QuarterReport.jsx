@@ -263,9 +263,10 @@ function QuarterLines({ series, frac, ticks, fmt, refLine, H, L, bind }) {
 // StateLines — weekly average of the day's top dopamine/brainfog level, per quarter
 function StateLines({ data, stats, rowOf, bind }) {
   const options = data.fields.find((f) => f.id === 'state')?.options || []
-  const levels = options.filter((o) => /dopa|fog/i.test(o.name))
+  const fixed = data.fields.find((f) => f.id === 'state')?.groups?.find((g) => g.fixed)
+  const levels = fixed ? options.filter((o) => o.group === fixed.id) : []
   const lanes = levels.length ? levels : options
-  if (!lanes.length) return <div className="empty-note">No state options set up</div>
+  if (!lanes.length) return <div className="empty-note">No state labels set up</div>
   const top = (lanes.length - 1) || 1
   const series = stats.map((s) => ({
     q: s.q,
@@ -397,7 +398,7 @@ function MarkTable({ data, stats, rowOf, now }) {
 
 // StateMix — 100% bar per quarter, one segment per state option
 function StateMix({ stats, bind }) {
-  if (!stats[0].states.length) return <div className="empty-note">No state options set up</div>
+  if (!stats[0].states.length) return <div className="empty-note">No state labels set up</div>
   return (
     <div className="q-mix">
       {stats.map((s) => {

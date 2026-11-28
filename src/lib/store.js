@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { produce, setAutoFreeze } from 'immer'
-import { emptyData, DEFAULT_ICONS, todosFromText, textToMixed } from './schema.js'
+import { emptyData, DEFAULT_ICONS, todosFromText, textToMixed, STATE_GROUP } from './schema.js'
 import { isoOf } from './time.js'
 import { bumpNotes, peekNote, readNoteUncached, saveNote } from './noteFiles.js'
 import { sampleData } from './sample.js'
@@ -92,6 +92,30 @@ function migrate(d) {
       }
     }
     d.mixedNotes = true
+  }
+  if (!d.optionGroups) {
+    const f = (d.fields || []).find((x) => x.id === 'state')
+    const lv = (f?.options || []).filter((o) => /dopa/i.test(o.name))
+    for (const o of f?.options || []) delete o.level
+    if (lv.length && !f.groups?.length) { f.groups = [{ id: 'g-dopa', name: 'Dopa' }]; for (const o of lv) o.group = 'g-dopa' }
+    delete d.levelFlags
+    d.optionGroups = true
+  }
+  if (!d.stateGroup) {
+    const f = (d.fields || []).find((x) => x.id === 'state')
+    if (f) {
+      f.groups = f.groups || []
+      let g = f.groups.find((x) => x.fixed) || f.groups.find((x) => x.id === 'g-dopa')
+      if (g) { g.fixed = true; if (g.name === 'Dopa') g.name = STATE_GROUP.name }
+      else { g = { ...STATE_GROUP }; for (const o of f.options || []) if (!o.group && /dopa/i.test(o.name)) o.group = g.id }
+      f.groups = [g, ...f.groups.filter((x) => x !== g)]
+      if (f.report === undefined) f.report = true
+    }
+    d.stateGroup = true
+  }
+  if (!d.reportFlags) {
+    for (const f of d.fields || []) if (f.id === 'friction' || f.id === 'rest') f.report = true
+    d.reportFlags = true
   }
   return {
     ...base,
@@ -189,6 +213,8 @@ async function extractImages() {
   }
   update(swap, { history: false })
 }
+
+export const flushSave = () => (saveTimer != null ? persist() : Promise.resolve())
 
 async function persist() {
   clearTimeout(saveTimer)

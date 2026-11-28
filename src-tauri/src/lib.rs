@@ -297,6 +297,8 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| menubar::show_main(app)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .invoke_handler(tauri::generate_handler![
             load_data, save_data, load_note, save_note, data_path, list_backups, read_backup, media_dir, save_media, write_export,

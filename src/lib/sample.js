@@ -1,4 +1,4 @@
-import { emptyData, newRow, todoId } from './schema.js'
+import { emptyData, newRow, todoId, STATE_GROUP } from './schema.js'
 import { addDays, diffDays, isoOf, monthKey, toDate } from './time.js'
 
 const opt = (id, name, color) => ({ id, name, color })
@@ -31,8 +31,9 @@ function sampleFields() {
     { id: 'week', name: 'Week', type: 'week', width: 74, icon: 'calendar-check' },
     { id: 'cycle', name: 'Cycle', type: 'cycle', width: 110, icon: 'drop' },
     {
-      id: 'state', name: 'Mood', type: 'multi', width: 130, icon: 'smile',
-      options: [opt('great', 'Great', 'green'), opt('okay', 'Okay', 'cyan'), opt('tired', 'Tired', 'blue'), opt('stressed', 'Stressed', 'orange'), opt('sick', 'Sick', 'gray')],
+      id: 'state', name: 'State', type: 'multi', width: 130, icon: 'smile', report: true,
+      groups: [{ ...STATE_GROUP }],
+      options: [...[opt('great', 'High Dopa', 'green'), opt('okay', 'Mid Dopa', 'cyan'), opt('tired', 'Low Dopa', 'blue'), opt('stressed', 'Super Low Dopa', 'pink')].map((o) => ({ ...o, group: STATE_GROUP.id })), opt('sick', 'Brainfog', 'gray')],
     },
     { id: 'start', name: 'Wake up', type: 'time', width: 92, icon: 'sun' },
     { id: 'plan', name: 'Day Plan', type: 'mixed', width: 220, icon: 'star' },
@@ -45,8 +46,8 @@ function sampleFields() {
     { id: 'read', name: 'Read', type: 'checkbox', width: 64, calc: 'checked', icon: 'book-open' },
     { id: 'water', name: 'Water', type: 'checkbox', width: 70, calc: 'checked', icon: 'drop' },
     { id: 'learn', name: 'Learned', type: 'text', width: 180, icon: 'bulb' },
-    { id: 'friction', name: 'Got in the way', type: 'text', width: 170, icon: 'waves' },
-    { id: 'rest', name: 'Unwind', type: 'text', width: 150, icon: 'coffee' },
+    { id: 'friction', name: 'Got in the way', type: 'text', width: 170, icon: 'waves', report: true },
+    { id: 'rest', name: 'Unwind', type: 'text', width: 150, icon: 'coffee', report: true },
     { id: 'end', name: 'Bedtime', type: 'time', width: 92, icon: 'moon' },
   ]
 }
@@ -296,7 +297,7 @@ function sampleNotes(now) {
   const n = (id, title, group, blocks, body, ago = 0) => ({ id, title, group, blocks, body, created: now - ago - 86400000 * 3, updated: now - ago })
   return [
     n('n-welcome', 'Welcome to Hayati Log 👋', null, [
-      p('This is example data. When you’re done looking around, click **Delete All Data** in Settings ⚙️ to start fresh.', { backgroundColor: 'orange' }),
+      p('This is example data. Tinker around to see how one Daily Log row feeds multiple reports. To start your own, click **Delete All Data** in Settings ⚙️', { backgroundColor: 'orange' }),
       h(2, 'Writing in Notes'),
       li('Type **/** on an empty line to open the block menu: headings, lists, checklists, toggles, Label Box, Date, images, video and more. Keep typing to filter it, e.g. /check.'),
       li('Type **@** to drop in a date.'),
@@ -304,10 +305,13 @@ function sampleNotes(now) {
       li('Hover a block and drag the ⋮⋮ handle on its left to move it. Click the handle for colours, or to move the block to another note.'),
       li('Notes sit in folders in the sidebar. Drag them to reorder, or use ⋯ to rename, move or delete.'),
       li('Memos are the coloured sticky notes at the top of the sidebar, for quick lists.'),
+      li('Press **Esc** to close a note.'),
       h(2, 'Daily log'),
       li('One row per day. Click a cell to edit it. Add, rename, hide or reorder columns from a column header.'),
       li('In checklist cells, ↓ carries an unfinished task to tomorrow and → moves it to tomorrow’s Pending. The orange number shows how many days it has been waiting.'),
       li('Routines from Settings are added to Day Plan on the days they are due.'),
+      li('In label cells like **State**, drag the ⋮⋮ handle to reorder labels, and use ⋯ to rename, recolour or put a label in a **Group**. Labels in the State group join into one line on the report graphs.'),
+      li('Turn on **Include report** from a column header to add that column to the Monthly Report: text shows when you hover a day on the graph, labels get their own lines.'),
       h(2, 'Stopwatch & time blocks'),
       p('There is **one stopwatch**. You can start, pause and stop it from three places, and they all show the same clock:'),
       li('**Mac menu bar → Stopwatch:** pick a category, or Specify… to type what you are doing.'),
@@ -329,7 +333,7 @@ function sampleNotes(now) {
       li('↓ or → on a task, or writing it again within 3 days, counts it as pushed. Those tasks are listed under **Procrastination**.'),
       li('**Stuck day:** put ☠️ in Work Focus on a day you just couldn’t get going.'),
       li('**Your own marks:** in Settings ⚙️ → Pattern Marks, add a label, a column and an emoji, e.g. Headache 🤕 in Notes. They’re counted under **Patterns**.'),
-      p('Patterns also compares slip days with your other days using Mood, Cycle, Got in the way and your marks, so the more you fill in, the sharper it gets.'),
+      p('Patterns also compares slip days with your other days using State, Cycle, Got in the way and your marks, so the more you fill in, the sharper it gets.'),
     ], 'Welcome to Hayati Log. Type / for the block menu, @ for a date. Daily log, stopwatch, time blocks, task patterns.'),
   ]
 }
@@ -348,7 +352,7 @@ function sampleChores(today) {
 function sampleMemos() {
   const memo = (id, color, blocks, text) => ({ id, color, blocks, text })
   return [
-    memo('m-fresh', 'm2', [p('This is example data. When you’re done, click **Delete All Data** in Settings ⚙️')], 'This is example data. When you’re done, click Delete All Data in Settings ⚙️'),
+    memo('m-fresh', 'm2', [p('This is example data. Tinker around to see how one Daily Log row feeds multiple reports. To start your own, click **Delete All Data** in Settings ⚙️')], 'This is example data. Tinker around to see how one Daily Log row feeds multiple reports. To start your own, click Delete All Data in Settings ⚙️'),
     memo('m-groceries', 'm3', [p('**Groceries**'), li('Oat milk'), li('Coffee beans')], 'Groceries\nOat milk\nCoffee beans'),
     memo('m-quote', 'm6', [p('“Small steps every day.”')], '“Small steps every day.”'),
   ]

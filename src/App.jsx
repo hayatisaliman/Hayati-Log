@@ -16,6 +16,7 @@ import { Popover } from './components/Popover.jsx'
 import { QuickEntry } from './components/QuickEntry.jsx'
 import { FormatBar } from './components/FormatBar.jsx'
 import { useMenubar } from './lib/menubar.jsx'
+import { useUpdater } from './lib/updater.js'
 import { useNotesEpoch } from './lib/noteFiles.js'
 
 function useNow(boundary) {
@@ -55,11 +56,12 @@ export default function App() {
     return [...set].sort().reverse()
   }, [data.rows, data.months, now.today])
 
-  const toast = (text, action) => {
+  const toast = (text, action, { sticky } = {}) => {
     const id = Math.random()
-    setToasts((t) => [...t, { id, text, action }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5000)
+    setToasts((t) => [...t, { id, text, action, sticky }])
+    if (!sticky) setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5000)
   }
+  useUpdater(toast)
 
   useEffect(() => {
     const due = routinesDue(data, now.today)
@@ -162,7 +164,7 @@ export default function App() {
               <MonthGoals key={month} month={month} value={data.monthGoals?.[month] || ''} />
               <Toolbar data={data} view={tableView} setView={setTableView} />
             </div>
-            <Table data={data} rows={rows} view={tableView} setView={setTableView} onOpenBlocks={openBlocks} onNewRow={newDay} now={now} onDeleteRow={deleteRow} focusRow={focusRow} />
+            <Table data={data} rows={rows} view={tableView} setView={setTableView} onOpenBlocks={openBlocks} onNewRow={newDay} now={now} onDeleteRow={deleteRow} focusRow={focusRow} month={month} />
           </div>
         )}
         {view === 'blocks' && <TimeBlocksPage data={data} date={blocksDate} setDate={setBlocksDate} now={now} onGoToDay={goToDay} />}
@@ -182,6 +184,7 @@ export default function App() {
           <div key={t.id} className="toast">
             {t.text}
             {t.action && <button className="btn tiny" onClick={() => { t.action.run(); setToasts((x) => x.filter((y) => y.id !== t.id)) }}>{t.action.label}</button>}
+            {t.sticky && <button className="btn tiny" onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))}>Later</button>}
           </div>
         ))}
       </div>

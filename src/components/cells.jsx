@@ -71,9 +71,26 @@ export function setCell(rowId, fieldId, value) {
     const r = findRow(d, rowId)
     if (!r) return
     if (fieldId === 'date') { r.date = value; return }
+    const old = r.cells[fieldId]
     if (value == null || value === '' || (Array.isArray(value) && !value.length) || value === false) delete r.cells[fieldId]
     else r.cells[fieldId] = value
+    if (typeof old === 'string' && old !== value) relinkTextLines(r, fieldId, old, typeof value === 'string' ? value : '')
   })
+}
+
+// relinkTextLines — a Text column line edited in place keeps its synced time block, matched by line position
+function relinkTextLines(r, fieldId, oldText, newText) {
+  const before = oldText.split('\n')
+  const after = newText ? newText.split('\n') : []
+  for (const b of r.blocks || []) {
+    const st = b.syncText
+    if (!st || st.field !== fieldId || after.includes(st.line)) continue
+    const i = before.indexOf(st.line)
+    const line = i >= 0 && before.length === after.length ? after[i] : null
+    if (!line?.trim()) continue
+    st.line = line
+    b.text = line.trim()
+  }
 }
 
 export function CellView({ field, row, data, now }) {
@@ -266,9 +283,16 @@ function patchTodos(rowId, fieldId, fn) {
   update((d) => {
     const r = findRow(d, rowId)
     if (!r) return
-    const list = fn(Array.isArray(r.cells[fieldId]) ? r.cells[fieldId] : [], d, r)
+    const prev = Array.isArray(r.cells[fieldId]) ? r.cells[fieldId] : []
+    const list = fn(prev, d, r)
     if (list.length) r.cells[fieldId] = list
     else delete r.cells[fieldId]
+    for (const t of list) {
+      const old = prev.find((x) => x.id === t.id)
+      if (!old || old.text === t.text) continue
+      const text = plainText(t.text).trim()
+      if (text) for (const bl of r.blocks || []) if (bl.todo === t.id) bl.text = text
+    }
   })
 }
 
@@ -392,12 +416,14 @@ function TodoList({ rowId, date, fieldId, autoFocus, mixed }) {
 }
 
 // TodoEditor — in a table cell it keeps the cell's height and scrolls instead of spilling over
+export const EDIT_MIN_H = 140
+
 function TodoEditor({ anchor, row, field, onClose }) {
   const inline = useContext(InlineHost)
-  const [maxHeight] = useState(() => (inline ? Math.max((anchor?.offsetHeight || 0) - 8, 64) : undefined))
+  const [maxHeight] = useState(() => (inline ? Math.max((anchor?.offsetHeight || 0) - 8, EDIT_MIN_H) : undefined))
   return (
     <Popover anchor={anchor} cover width={340} className="cell-editor todo-editor" onClose={onClose}>
-      <div className={inline ? 'todo-scroll' : ''} style={{ maxHeight }}>
+      <div className={inline ? 'todo-scroll' : ''} style={{ maxHeight, minHeight: inline ? EDIT_MIN_H : undefined }}>
         <TodoList rowId={row.id} date={row.date} fieldId={field.id} autoFocus mixed={field.type === 'mixed'} />
       </div>
     </Popover>
@@ -565,6 +591,21 @@ export function SelectEditor({ anchor, fieldId, rowId, onClose, value: valueProp
   const [q, setQ] = useState('')
   const [hi, setHi] = useState(0)
   const [editing, setEditing] = useState(null)
+  const [armed, setArmed] = useState(null)
+  const [drag, setDrag] = useState(null)
+  const [over, setOver] = useState(null)
+  const canDrag = !!fieldId && !q
+  const drop = () => {
+    if (drag && over && drag !== over.id) update((d) => {
+      const f = findField(d, fieldId)
+      const list = [...(f.options || [])]
+      const [m] = list.splice(list.findIndex((x) => x.id === drag), 1)
+      const i = list.findIndex((x) => x.id === over.id)
+      list.splice(over.pos === 'after' ? i + 1 : i, 0, m)
+      f.options = list
+    })
+    setDrag(null); setOver(null); setArmed(null)
+  }
 
   const set = (ids) => {
     if (onChange) return onChange(multi ? ids : ids[0] ?? null)
@@ -588,36 +629,48 @@ export function SelectEditor({ anchor, fieldId, rowId, onClose, value: valueProp
   const exact = options.some((o) => o.name.toLowerCase() === q.trim().toLowerCase())
   const items = [...list.map((o) => ({ o })), ...(q.trim() && !exact ? [{ create: q.trim() }] : [])]
 
+  const editable = !!(fieldId || onEditOption)
+  // labelRow — sel rows sit above the Add label input
+  const labelRow = (o, { sel, i }) => (
+    <div key={o.id} className={`select-row ${sel ? 'sel' : ''} ${!sel && i === hi ? 'hi' : ''} ${drag === o.id ? 'dragging' : ''} ${over?.id === o.id ? `drop-${over.pos}` : ''}`}
+      onMouseEnter={sel ? undefined : () => setHi(i)} onClick={sel ? undefined : () => toggle(o.id)}
+      draggable={canDrag && armed === o.id}
+      onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', o.id); setDrag(o.id) }}
+      onDragOver={(e) => { if (!drag) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); setOver({ id: o.id, pos: e.clientY < r.top + r.height / 2 ? 'before' : 'after' }) }}
+      onDrop={(e) => { e.preventDefault(); drop() }} onDragEnd={drop}>
+      {canDrag && <span className="todo-handle" title="Drag to reorder" onMouseDown={() => setArmed(o.id)} onMouseUp={() => !drag && setArmed(null)} onClick={(e) => e.stopPropagation()}><Icon name="grip" size={12} /></span>}
+      <Chip color={o.color} title={o.label ?? o.name}><span className="chip-text">{o.label ?? o.name}</span></Chip>
+      <span className="select-actions">
+        {editable && <button className="row-more" title="Edit label" onClick={(e) => { e.stopPropagation(); setEditing({ id: o.id, el: e.currentTarget }) }}>⋯</button>}
+        {sel && <button className="todo-del" title="Remove" onClick={(e) => { e.stopPropagation(); set(value.filter((x) => x !== o.id)) }}>×</button>}
+      </span>
+    </div>
+  )
   return (
     <Popover anchor={anchor} cover width={240} className="cell-editor select-editor" onClose={() => onClose()}>
-      <div className="select-input">
-        {value.map((id) => { const o = options.find((x) => x.id === id); return o && <Chip key={id} color={o.color} onRemove={() => set(value.filter((x) => x !== id))}>{o.label ?? o.name}</Chip> })}
-        <input
-          autoFocus
-          value={q}
-          onChange={(e) => { setQ(e.target.value); setHi(0) }}
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(items.length - 1, h + 1)) }
-            if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(0, h - 1)) }
-            if (e.key === 'Enter') { e.preventDefault(); const it = items[hi]; if (it?.o) toggle(it.o.id); else if (it?.create) create(it.create) }
-            if (e.key === 'Backspace' && !q && value.length) set(value.slice(0, -1))
-          }}
-        />
-      </div>
-      <div className="select-list">
-        {items.map((it, i) => it.o ? (
-          <div key={it.o.id} className={`select-row ${i === hi ? 'hi' : ''}`} onMouseEnter={() => setHi(i)} onClick={() => toggle(it.o.id)}>
-            <Chip color={it.o.color} title={it.o.label ?? it.o.name}><span className="chip-text">{it.o.label ?? it.o.name}</span></Chip>
-            {(fieldId || onEditOption) && (
-              <button className="row-more" onClick={(e) => { e.stopPropagation(); setEditing({ id: it.o.id, el: e.currentTarget }) }}>⋯</button>
-            )}
-          </div>
-        ) : (
+      <div className="select-list" onMouseUp={() => !drag && setArmed(null)}>
+        {options.filter((o) => value.includes(o.id)).map((o) => labelRow(o, { sel: true }))}
+        <div className="select-row select-add">
+          <span className="select-add-icon"><Icon name="tag" size={14} /></span>
+          <input
+            autoFocus
+            value={q}
+            placeholder="Add label"
+            onChange={(e) => { setQ(e.target.value); setHi(0) }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(items.length - 1, h + 1)) }
+              if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(0, h - 1)) }
+              if (e.key === 'Enter') { e.preventDefault(); const it = items[hi]; if (it?.o) toggle(it.o.id); else if (it?.create) create(it.create) }
+              if (e.key === 'Backspace' && !q && value.length) set(value.slice(0, -1))
+            }}
+          />
+        </div>
+        {items.map((it, i) => it.o ? labelRow(it.o, { i }) : (
           <div key="create" className={`select-row ${i === hi ? 'hi' : ''}`} onMouseEnter={() => setHi(i)} onClick={() => create(it.create)}>
             <span className="create-label">Create</span><Chip color="gray">{it.create}</Chip>
           </div>
         ))}
-        {!items.length && <div className="empty-note">No options</div>}
+        {!options.length && !q && <div className="empty-note">No labels</div>}
       </div>
       {editing && fieldId && (
         <OptionEditor anchor={editing.el} fieldId={fieldId} optionId={editing.id} onClose={() => setEditing(null)} />
@@ -629,15 +682,27 @@ export function SelectEditor({ anchor, fieldId, rowId, onClose, value: valueProp
 
 function OptionEditor({ anchor, fieldId, optionId, onClose }) {
   const data = useDataSnapshot()
-  const o = findField(data, fieldId)?.options?.find((x) => x.id === optionId)
+  const field = findField(data, fieldId)
+  const o = field?.options?.find((x) => x.id === optionId)
   const [name, setName] = useState(o?.name || '')
+  const [groupEl, setGroupEl] = useState(null)
   if (!o) return null
   const patch = (p) => update((d) => { Object.assign(findField(d, fieldId).options.find((x) => x.id === optionId), p) })
+  const group = (field.groups || []).find((g) => g.id === o.group)
   return (
-    <Popover anchor={anchor} width={180} onClose={() => { if (name.trim() && name !== o.name) patch({ name: name.trim() }); onClose() }}>
+    <Popover anchor={anchor} width={220} onClose={() => { if (name.trim() && name !== o.name) patch({ name: name.trim() }); onClose() }}>
       <div className="option-editor">
-        <input autoFocus className="line-editor" value={name} onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') { if (name.trim()) patch({ name: name.trim() }); onClose() } }} />
+        <div className="option-color">
+          <span>Label</span>
+          <input autoFocus className="line-editor slim" value={name} onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { if (name.trim()) patch({ name: name.trim() }); onClose() } }} />
+        </div>
+        {(
+          <button className={`option-color option-group ${groupEl ? 'open' : ''}`} onClick={(e) => setGroupEl(e.currentTarget)}>
+            <span>Group</span>
+            <span className="option-group-val"><span className="menu-hint">›</span>{group ? <Chip color="gray">{group.name}</Chip> : <span className="menu-hint">None</span>}</span>
+          </button>
+        )}
         <div className="option-color">
           <span>Colour</span>
           <ColorSwatch value={o.color} onChange={(c) => patch({ color: c })} />
@@ -646,6 +711,7 @@ function OptionEditor({ anchor, fieldId, optionId, onClose }) {
           update((d) => {
             const f = findField(d, fieldId)
             f.options = f.options.filter((x) => x.id !== optionId)
+            pruneGroups(f)
             for (const r of d.rows) {
               const v = r.cells[fieldId]
               if (Array.isArray(v)) { r.cells[fieldId] = v.filter((x) => x !== optionId); if (!r.cells[fieldId].length) delete r.cells[fieldId] }
@@ -653,7 +719,59 @@ function OptionEditor({ anchor, fieldId, optionId, onClose }) {
             }
           })
           onClose()
-        }}>Delete option</button>
+        }}>Delete label</button>
+      </div>
+      {groupEl && <GroupMenu anchor={groupEl} field={field} option={o} onClose={() => setGroupEl(null)} />}
+    </Popover>
+  )
+}
+
+const pruneGroups = (f) => { if (f.groups) f.groups = f.groups.filter((g) => g.fixed || f.options.some((o) => o.group === g.id)) }
+
+// GroupMenu — Group › submenu of OptionEditor; option.group → field.groups[].id
+function GroupMenu({ anchor, field, option, onClose }) {
+  const [creating, setCreating] = useState(false)
+  const [name, setName] = useState('')
+  const [renaming, setRenaming] = useState(null)
+  const [rname, setRname] = useState('')
+  const rename = () => { const n = rname.trim(); if (n) update((d) => { findField(d, field.id).groups.find((x) => x.id === renaming).name = n }); setRenaming(null) }
+  const removeGroup = (gid) => { update((d) => { const f = findField(d, field.id); f.groups = f.groups.filter((x) => x.id !== gid); for (const o of f.options) if (o.group === gid) delete o.group }); setRenaming(null) }
+  const assign = (gid, newGroup) => update((d) => {
+    const f = findField(d, field.id)
+    if (newGroup) f.groups = [...(f.groups || []), newGroup]
+    const o = f.options.find((x) => x.id === option.id)
+    if (gid) o.group = gid
+    else delete o.group
+    pruneGroups(f)
+  })
+  const create = () => {
+    const n = name.trim()
+    if (!n) return
+    const existing = (field.groups || []).find((g) => g.name.toLowerCase() === n.toLowerCase())
+    if (existing) assign(existing.id)
+    else { let id = `g-${slug(n)}`; while ((field.groups || []).some((g) => g.id === id)) id += '-x'; assign(id, { id, name: n }) }
+    setCreating(false); setName('')
+  }
+  return (
+    <Popover anchor={anchor} align="side" width={180} onClose={onClose}>
+      <div className="option-editor">
+        {(field.groups || []).map((g) => renaming === g.id ? (
+          <div key={g.id} className="group-rename">
+            <input autoFocus className="line-editor slim group-name-input" placeholder="Group name" value={rname} onChange={(e) => setRname(e.target.value)} onFocus={(e) => e.target.select()}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); rename() } if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null) } }} onBlur={rename} />
+            {!g.fixed && <button className="todo-del" title="Delete group" onMouseDown={(e) => e.preventDefault()} onClick={() => removeGroup(g.id)}>×</button>}
+          </div>
+        ) : (
+          <div key={g.id} className="select-row" onClick={() => assign(option.group === g.id ? null : g.id)}>
+            <Chip color="gray">{g.name}</Chip>
+            {option.group === g.id && <span className="select-on">✓</span>}
+            <button className="row-more" title="Rename group" onClick={(e) => { e.stopPropagation(); setCreating(false); setRname(g.name); setRenaming(g.id) }}>⋯</button>
+          </div>
+        ))}
+        {creating
+          ? <input autoFocus className="line-editor slim group-name-input" placeholder="Group name" value={name} onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); create() } if (e.key === 'Escape') { e.stopPropagation(); setCreating(false) } }} onBlur={() => !name.trim() && setCreating(false)} />
+          : <div className="select-row create-label" onClick={() => setCreating(true)}>Create group…</div>}
       </div>
     </Popover>
   )

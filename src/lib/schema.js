@@ -194,6 +194,8 @@ export function todosFromText(s) {
 }
 export const cellText = (v) => (Array.isArray(v) ? v.map((x) => (x && typeof x === 'object' ? plainText(x.text) : String(x))).join('\n') : v == null ? '' : plainText(v))
 
+export const STATE_GROUP = { id: 'g-state', name: 'State', fixed: true }
+
 const opt = (name, color) => ({ id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name, color })
 
 function defaultFields() {
@@ -202,8 +204,9 @@ function defaultFields() {
     { id: 'week', name: 'Week', type: 'week', width: 74 },
     { id: 'cycle', name: 'Cycle', type: 'cycle', width: 128 },
     {
-      id: 'state', name: 'State', type: 'multi', width: 150,
-      options: [opt('High Dopa', 'green'), opt('Mid Dopa', 'cyan'), opt('Low Dopa', 'blue'), opt('Brainfog', 'gray'), opt('Impulsive', 'orange')],
+      id: 'state', name: 'State', type: 'multi', width: 150, report: true,
+      groups: [{ ...STATE_GROUP }],
+      options: [...[opt('High Dopa', 'green'), opt('Mid Dopa', 'cyan'), opt('Low Dopa', 'blue'), opt('Super Low Dopa', 'pink')].map((o) => ({ ...o, group: STATE_GROUP.id })), opt('Brainfog', 'gray'), opt('Impulsive', 'orange')],
     },
     { id: 'start', name: 'Start', type: 'time', width: 92 },
     { id: 'end', name: 'End', type: 'time', width: 92 },
@@ -217,8 +220,8 @@ function defaultFields() {
     { id: 'exercise', name: 'Exercise', type: 'checkbox', width: 80, calc: 'checked' },
     { id: 'read', name: 'Read', type: 'checkbox', width: 64, calc: 'checked' },
     { id: 'learn', name: 'Learn', type: 'text', width: 160 },
-    { id: 'friction', name: 'Friction', type: 'text', width: 160 },
-    { id: 'rest', name: 'Divert / Rest', type: 'text', width: 170 },
+    { id: 'friction', name: 'Friction', type: 'text', width: 160, report: true },
+    { id: 'rest', name: 'Divert / Rest', type: 'text', width: 170, report: true },
   ]
 }
 

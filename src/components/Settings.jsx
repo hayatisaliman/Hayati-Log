@@ -196,7 +196,7 @@ export function Settings({ data, toast, now }) {
 
       <MarksCard data={data} />
 
-      <SetCard id="time-block-groups-and-categories" title={<>Time Block</>} meta={<>Quick-start buttons and Category column options. Drag to reorder.</>}>
+      <SetCard id="time-block-groups-and-categories" title={<>Time Block</>} meta={<>Quick-start buttons and Category column labels. Drag to reorder.</>}>
         <div className="set-row start-label-row">
           <span className="set-label">Default text label on sidebar &amp; menu bar</span>
           <input className="inline-edit grow" defaultValue={s.startLabel || DEFAULT_START_LABEL} placeholder={DEFAULT_START_LABEL} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}

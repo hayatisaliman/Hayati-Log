@@ -50,6 +50,21 @@ export function NotePanel({ data, noteId, onClose, focusTitle, width, setWidth, 
     return flush
   }, [noteId])
 
+  const panelRef = useRef(null)
+  const closeRef = useRef(null)
+  closeRef.current = () => { flush(); onClose() }
+  // Esc — close the note unless a field outside the panel has focus
+  useEffect(() => {
+    const key = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      const f = document.activeElement?.closest?.('input, textarea, select, [contenteditable="true"]')
+      if (f && !panelRef.current?.contains(f)) return
+      closeRef.current()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
+
   if (!note) return null
 
   const queue = (patch) => {
@@ -74,7 +89,7 @@ export function NotePanel({ data, noteId, onClose, focusTitle, width, setWidth, 
   const group = data.noteGroups.find((g) => g.id === note.group)
 
   return (
-    <aside className={`note-panel ${full ? 'full' : ''}`} style={full ? undefined : { width }}>
+    <aside ref={panelRef} className={`note-panel ${full ? 'full' : ''}`} style={full ? undefined : { width }}>
       {!full && <div className="note-resize" onPointerDown={startResize} />}
       <div className="note-top">
         <span className="note-crumb">{group ? group.name : 'Notes'}</span>
