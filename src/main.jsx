@@ -1,8 +1,8 @@
 import { Component } from 'react'
 import { createRoot } from 'react-dom/client'
-import '@fontsource/nanum-myeongjo/400.css'
-import '@fontsource/nanum-myeongjo/700.css'
-import '@fontsource/nanum-myeongjo/800.css'
+import '@fontsource/nanum-myeongjo/latin-400.css'
+import '@fontsource/nanum-myeongjo/latin-700.css'
+import '@fontsource/nanum-myeongjo/latin-800.css'
 import './styles.css'
 
 const root = createRoot(document.getElementById('root'))
