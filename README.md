@@ -83,6 +83,10 @@ Nothing to set up. Fill in what you like, skip what you don't. The more you log,
 
 ![Settings](docs/settings.png)
 
+![Light theme](docs/light-theme.png)
+
+**✨ Custom Theme.** Upload your font. Choose light or dark theme. Change any data colour. Use your own colour palette.
+
 ---
 
 ## 🚀 Get started
