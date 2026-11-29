@@ -38,9 +38,9 @@ Nothing to set up. Fill in what you like, skip what you don't. The more you log,
 
 ## 💛 Made for
 
-- **ADHD brains:** see time, track procrastination and dopamine, get reminders.
-- **Women:** see how each cycle phase really feels.
-- **Anyone** tired of juggling five apps.
+- **ADHD brains:** See time, track procrastination and dopamine, get reminders.
+- **Women:** See how each cycle phase influence other factors.
+- **Anyone** Tired of juggling five tracking apps and scatter notes.
 
 ---
 
