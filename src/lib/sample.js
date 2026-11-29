@@ -4,7 +4,8 @@ import { addDays, diffDays, isoOf, monthKey, toDate } from './time.js'
 const opt = (id, name, color) => ({ id, name, color })
 const todo = (text, done = false, extra = {}) => ({ id: todoId(), text, done, ...extra })
 const line = (text) => ({ id: todoId(), kind: 'text', text })
-const rich = (s) => (typeof s === 'string' && s.includes('**') ? s.split(/\*\*(.+?)\*\*/).map((text, i) => ({ type: 'text', text, styles: i % 2 ? { bold: true } : {} })).filter((x) => x.text) : s)
+const span = (t) => (t.startsWith('**') ? { type: 'text', text: t.slice(2, -2), styles: { bold: true } } : t.startsWith('`') ? { type: 'text', text: t.slice(1, -1), styles: { code: true } } : { type: 'text', text: t, styles: {} })
+const rich = (s) => (typeof s === 'string' && /\*\*|`/.test(s) ? s.split(/(\*\*.+?\*\*|`.+?`)/).filter(Boolean).map(span) : s)
 const styled = (text, styles) => [{ type: 'text', text, styles }]
 const p = (content, props) => ({ type: 'paragraph', content: rich(content), ...(props ? { props } : {}) })
 const h = (level, content) => ({ type: 'heading', props: { level }, content })
@@ -12,6 +13,8 @@ const li = (content, children = []) => ({ type: 'bulletListItem', content: rich(
 const ol = (content) => ({ type: 'numberedListItem', content: rich(content) })
 const ck = (content, checked = false, props = {}) => ({ type: 'checkListItem', props: { checked, ...props }, content: rich(content) })
 const toggle = (content, children = []) => ({ type: 'toggleListItem', content, children })
+const txt = (s) => { const r = rich(s); return typeof r === 'string' ? [{ type: 'text', text: r, styles: {} }] : r }
+const link = (text, href) => ({ type: 'link', href, content: [{ type: 'text', text, styles: {} }] })
 const hm = (h_, m = 0) => h_ * 60 + m
 const round5 = (n) => Math.round(n / 5) * 5
 
@@ -334,7 +337,30 @@ function sampleNotes(now) {
       li('**Stuck day:** put ☠️ in Work Focus on a day you just couldn’t get going.'),
       li('**Your own marks:** in Settings ⚙️ → Pattern Marks, add a label, a column and an emoji, e.g. Headache 🤕 in Notes. They’re counted under **Patterns**.'),
       p('Patterns also compares slip days with your other days using State, Cycle, Got in the way and your marks, so the more you fill in, the sharper it gets.'),
-    ], 'Welcome to Hayati Log. Type / for the block menu, @ for a date. Daily log, stopwatch, time blocks, task patterns.'),
+      { type: 'heading', props: { level: 2, isToggleable: true }, content: 'Import from Notion or AppFlowy', children: [
+        p('Importing runs from the Hayati Log source code on a Mac or Windows PC, not from inside the app. Every import saves a copy of your data in `backups/` first.'),
+        h(3, 'Get ready (once)'),
+        ol('Click **Delete All Data** in Settings ⚙️ if you don’t want this example data mixed in.'),
+        ol([...txt('Install **Node.js**: go to '), link('nodejs.org', 'https://nodejs.org'), ...txt(', click the **LTS** download and run the installer.')]),
+        ol([...txt('Click '), link('Download the Hayati Log code', 'https://github.com/hayatisaliman/Hayati-Log/archive/refs/heads/main.zip'), ...txt('. A ZIP file lands in your Downloads folder.')]),
+        ol('Unzip it. Use the \'Hayati-Log-main\' folder inside it.'),
+        ol('Open a terminal.\n**Mac:** press ⌘ Space, type Terminal, press Return.\n**Windows:** press the Windows key, type cmd, press Enter.'),
+        ol('Type `cd` and a space, drag the \'Hayati-Log-main\' folder onto the terminal window, then press Return.'),
+        ol('Type `npm install` and press Return. Wait until it finishes.'),
+        h(3, 'Export your table'),
+        ol('**Notion:** open the page that holds your table. Click **⋯** at the top right, then **Export**, choose **Markdown & CSV**, and click **Export**. Unzip the downloaded file.'),
+        ol('**AppFlowy:** open your table, click **Share** at the top right, then **CSV**, and save the file.'),
+        h(3, 'Import it'),
+        ol('Quit Hayati Log. Closing the window keeps it running.\n**Mac:** click its window and press ⌘Q.\n**Windows:** click the Hayati Log timer, stopwatch or note on the taskbar, then **Quit Hayati Log**, or end it in Task Manager (Ctrl+Shift+Esc).'),
+        ol('In the terminal type `npm run import -- --dry-run` and a space, drag the CSV file (or the unzipped Notion folder) onto the window, then press Return. Check the summary it prints.'),
+        ol('Press ↑ to bring the line back, delete `--dry-run`, and press Return to import. Add `--force` to replace days you already have.'),
+        ol('Open Hayati Log again.'),
+        h(3, 'What comes over'),
+        li('One row per day, with a column of dates. If your dates have no year, add the month and year to the file name first, e.g. Nov 2026.'),
+        li('Every other column keeps its own name. If your Daily Log has a column with that name, it fills that one. Otherwise it becomes a new column.'),
+        li('New columns get a type from what is in them: ticks, times, numbers, labels, or text. Labels keep their names too.'),
+      ] },
+    ],'Welcome to Hayati Log. Type / for the block menu, @ for a date. Daily log, stopwatch, time blocks, task patterns.'),
   ]
 }
 

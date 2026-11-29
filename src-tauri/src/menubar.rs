@@ -157,7 +157,8 @@ fn item<R: Runtime>(app: &AppHandle<R>, id: &str, text: &str, enabled: bool) -> 
 
 fn footer<R: Runtime>(app: &AppHandle<R>, m: &Menu<R>) -> tauri::Result<()> {
     m.append(&PredefinedMenuItem::separator(app)?)?;
-    m.append(&item(app, "app:open", "Open Hayati Log", true)?)
+    m.append(&item(app, "app:open", "Open Hayati Log", true)?)?;
+    m.append(&item(app, "app:quit", "Quit Hayati Log", true)?)
 }
 
 fn timer_menu<R: Runtime>(app: &AppHandle<R>, s: &Saved) -> tauri::Result<Menu<R>> {
@@ -484,6 +485,14 @@ pub fn on_menu<R: Runtime>(app: &AppHandle<R>, ev: MenuEvent) {
             show_main(app);
             emit_main(app, json!({ "type": "view", "view": "blocks" }));
         }
+        "app:quit" => {
+            emit_main(app, json!({ "type": "quit" }));
+            let app = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(3));
+                app.exit(0);
+            });
+        }
         "timer:custom" => open_popup(app, json!({ "kind": "timer", "title": "Custom Timer" })),
         "timer:stop" => edit(app, |s| { s.timer_end = None; s.timer_dur = None }),
         "watch:specify" => open_popup(app, json!({ "kind": "activity", "title": "Stopwatch" })),
@@ -635,6 +644,11 @@ pub fn bar_menu<R: Runtime>(app: AppHandle<R>, window: tauri::Window<R>, id: Str
     }
     .map_err(|e| e.to_string())?;
     window.popup_menu(&menu).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn quit_app<R: Runtime>(app: AppHandle<R>) {
+    app.exit(0);
 }
 
 #[tauri::command]

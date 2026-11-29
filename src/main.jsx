@@ -8,6 +8,14 @@ import { followTheme } from './lib/theme.js'
 
 followTheme()
 
+// openLinksInBrowser — note links go to the system browser in the desktop app
+if (window.__TAURI_INTERNALS__) {
+  window.open = (url) => {
+    if (/^(https?:|mailto:)/i.test(String(url))) import('@tauri-apps/plugin-opener').then(({ openUrl }) => openUrl(String(url)))
+    return null
+  }
+}
+
 const root = createRoot(document.getElementById('root'))
 
 // Crashed — shows the render error with a reload button instead of a blank window

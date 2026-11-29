@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Icon } from '../components/icons.jsx'
 import { catMeta, elapsedSec, pauseRunning, resumePaused, startBlock, stopRunning, watchRow } from '../components/TimeBlocks.jsx'
-import { getData } from './store.js'
+import { flushSave, getData } from './store.js'
 import { DEFAULT_MENUBAR_COLORS, DEFAULT_START_LABEL, rolloverMinute } from './schema.js'
 import { logicalToday, nowMinutes } from './time.js'
 
@@ -65,6 +65,11 @@ export function useMenubar(data, onView) {
         const lmin = live && nowMinutes(live.date)
         if (a.type === 'start') startBlock(row?.id || `r-${day}`, a.cat || null, nowMinutes(day), a.text || '')
         else if (a.type === 'view') viewRef.current(a.view)
+        else if (a.type === 'quit') {
+          const waits = []
+          window.dispatchEvent(new CustomEvent('hayati:flush', { detail: waits }))
+          Promise.allSettled([...waits, flushSave()]).then(() => invoke('quit_app'))
+        }
         else if (live && a.type === 'pause') pauseRunning(live.id, lmin)
         else if (live && a.type === 'resume') resumePaused(live.id, lmin)
         else if (live && a.type === 'stop') stopRunning(live.id, lmin)

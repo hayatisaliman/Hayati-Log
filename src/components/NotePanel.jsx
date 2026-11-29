@@ -38,8 +38,8 @@ export function NotePanel({ data, noteId, onClose, focusTitle, width, setWidth, 
     if (!pending.current) return
     const { id, patch: { blocks: b, ...rest } } = pending.current
     pending.current = null
-    if (b) saveNote(id, b).catch((e) => toast?.(`Note save failed: ${e.message || e}`))
     if (Object.keys(rest).length) patchNote(id, rest, { fromEditor: true })
+    if (b) return saveNote(id, b).catch((e) => toast?.(`Note save failed: ${e.message || e}`))
   }
 
   useEffect(() => {
@@ -53,6 +53,11 @@ export function NotePanel({ data, noteId, onClose, focusTitle, width, setWidth, 
   const panelRef = useRef(null)
   const closeRef = useRef(null)
   closeRef.current = () => { flush(); onClose() }
+  useEffect(() => {
+    const onFlush = (e) => e.detail.push(flush())
+    window.addEventListener('hayati:flush', onFlush)
+    return () => window.removeEventListener('hayati:flush', onFlush)
+  }, [])
   // Esc — close the note unless a field outside the panel has focus
   useEffect(() => {
     const key = (e) => {

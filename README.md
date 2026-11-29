@@ -3,7 +3,7 @@
 ![Hayati Log](docs/hero.png)
 
 **Log one row a day. Get a dozen reports for free.**
-Write down your plan, state, sleep and to-dos once. Hayati Log turns that single row into sleep charts, work vs rest, cycle-phase moods, procrastination patterns and quarterly trends. No extra tracking, no five apps, all on your own computer.
+Write down your plan, state, sleep and to-dos once. Hayati Log turns that single log into multiple reports; sleep charts, work life balance, cycle-phase moods, procrastination patterns and any patterns you want to track. You no longer need five different apps.
 
 > **TL;DR**
 > - 📝 **One row per day**: plan, to-dos, state, sleep, habits, notes
@@ -11,8 +11,9 @@ Write down your plan, state, sleep and to-dos once. Hayati Log turns that single
 > - ⏱️ A stopwatch, timer and note in your **Mac menu bar**. Every run lands on today's row (Windows version less tested)
 > - 🩸 Built-in **menstrual cycle** tracking
 > - 🏷️ **Customisable patterns**: track behaviour, health, lifestyle, anything, with an emoji
-> - 🔒 Your data stays **on your computer**. No account, no cloud.
-> - 💾 Optional: Export to markdown or CSV for **Excel and Google Sheets**
+> - 🔒 **Private**: Your data stays on your device. No account, no cloud
+> - 📩 Import data from Notion and Appflowy app
+> - 💾 Optional: Export as markdown or CSV for **Excel and Google Sheets**
 
 ![Daily log](docs/daily-log.png)
 
@@ -143,14 +144,16 @@ Installers and `latest.json` are attached to each [GitHub Release](https://githu
 - Only keep one copy open at a time (the app *or* the dev browser tab). Both write to the same file.
 - Older versions used a `com.hayati.report` folder. The app renames it to `hayati.log` on first start.
 
-### Import from AppFlowy
+### Import from Notion or AppFlowy
+
+Export the table as CSV (Notion: page **⋯ → Export → Markdown & CSV**, then unzip. AppFlowy: open the table, **Share → CSV**), quit the app, then:
 
 ```bash
-npm run import:appflowy -- --dry-run
-npm run import:appflowy -- --force
+npm run import -- --dry-run path/to/export.csv
+npm run import -- path/to/export.csv
 ```
 
-Reads AppFlowy's local SQLite cache (read-only) and imports the monthly daily-log tables and time-block tables. `--force` replaces the current file, keeping a copy in `backups/` first.
+One row per day, with a date column. Every other column keeps its own name: it fills the Daily Log column with the same name or becomes a new column, and labels keep their names. If the dates have no year, put the month and year in the file name, e.g. `Nov 2026`. Rows merge into the data file, keeping a copy in `backups/` first. Days that already have data are left alone unless you add `--force`. Works on Mac and Windows; needs Node.js.
 
 ### Layout
 
