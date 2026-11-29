@@ -98,7 +98,7 @@ Nothing to set up. Fill in what you like, skip what you don't. The more you log,
 
 ---
 
-## 🔒 Your data
+## 🔒 Your data, forever private
 
 - One file on your computer. No account, no cloud.
 - Backed up daily (last 7 kept). Export to **CSV**, **JSON** or **Markdown** anytime.
