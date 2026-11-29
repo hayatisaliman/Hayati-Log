@@ -134,7 +134,7 @@ npm run tauri:build
 - Mac installer: `src-tauri/target/release/bundle/dmg/Hayati Log_<version>_aarch64.dmg`
 - Windows: GitHub **Actions → Windows build → Run workflow** (or push a `v*` tag), then download the `hayati-log-windows` artifact. On a Windows machine: `npm run tauri:build:win`.
 
-Ready-made installers for the current version are kept in `release/`.
+Installers and `latest.json` are attached to each [GitHub Release](https://github.com/hayatisaliman/Hayati-Log/releases); `release/` is a local staging folder and is not tracked.
 
 ### Data notes
 
