@@ -294,7 +294,7 @@ function sampleWeeks(today) {
 }
 
 function sampleNotes(now) {
-  const n = (id, title, group, blocks, body, ago = 0) => ({ id, title, group, blocks, body, created: now - ago - 86400000 * 3, updated: now - ago })
+  const n = (id, title, group, blocks, body, ago = 0) => ({ id, title, group, blocks, body, created: now - ago, updated: now - ago })
   return [
     n('n-welcome', 'Welcome to Hayati Log 👋', null, [
       p('This is example data. Tinker around to see how one Daily Log row feeds multiple reports. To start your own, click **Delete All Data** in Settings ⚙️', { backgroundColor: 'orange' }),

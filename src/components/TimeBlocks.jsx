@@ -55,7 +55,30 @@ export function blockSec(b) {
 }
 
 const carryOf = (blocks, todo) => (todo ? blocks.reduce((n, b) => n + (b.todo === todo && b.end != null ? blockSec(b) : 0), 0) : 0)
-const closeBlock = (r, b, end) => { b.sec = Math.max(0, elapsedSec(r.date, b) - (b.carrySec || 0)); b.end = end }
+export const MAX_RUN_MIN = 42 * 60
+const closeBlock = (r, b, end) => { b.sec = Math.min(MAX_RUN_MIN * 60, Math.max(0, elapsedSec(r.date, b) - (b.carrySec || 0))); b.end = Math.min(end, b.start + MAX_RUN_MIN) }
+
+// stopDeadline — ms when the earliest open block reaches MAX_RUN_MIN
+export function stopDeadline(d) {
+  let at = null
+  for (const r of d.rows) for (const b of r.blocks || []) if (b.end == null) {
+    const t = toDate(r.date).getTime() + (b.start + MAX_RUN_MIN) * 60000
+    if (at == null || t < at) at = t
+  }
+  return at
+}
+
+// stopOverdue — auto-stops any timer that has run MAX_RUN_MIN
+export function stopOverdue() {
+  const names = []
+  update((d) => {
+    for (const r of d.rows) for (const b of r.blocks || []) if (b.end == null && Date.now() >= toDate(r.date).getTime() + (b.start + MAX_RUN_MIN) * 60000) {
+      closeBlock(r, b, b.start + MAX_RUN_MIN)
+      names.push(b.text?.split('\n')[0].trim() || (b.cats?.[0] && catMeta(d, b.cats[0]).name) || 'Your stopwatch')
+    }
+  }, { history: false })
+  return names
+}
 
 // findEntry — the checklist / note line with this id in a row's cells
 export function findEntry(r, id) {

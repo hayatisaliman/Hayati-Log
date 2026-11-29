@@ -4,8 +4,8 @@ import { listen } from '@tauri-apps/api/event'
 import { Icon } from './icons.jsx'
 import { parseDuration } from '../lib/time.js'
 
-const ICON = { note: 'pen-line', timer: 'hourglass', 'timer-done': 'hourglass', activity: 'stopwatch' }
-const WIDTH = { note: 400, 'timer-done': 360 }
+const ICON = { note: 'pen-line', timer: 'hourglass', 'timer-done': 'hourglass', 'timer-stopped': 'hourglass', activity: 'stopwatch' }
+const WIDTH = { note: 400, 'timer-done': 360, 'timer-stopped': 360 }
 
 // Popup — menu bar dialogs, shown by menubar.rs above every app and Space
 export function Popup() {
@@ -42,6 +42,14 @@ export function Popup() {
       {info.kind === 'note' && <NoteForm info={info} finish={finish} />}
       {info.kind === 'timer' && <TimerForm finish={finish} />}
       {info.kind === 'activity' && <TextForm label="What do you want to do?" action="Start" finish={finish} />}
+      {info.kind === 'timer-stopped' && (
+        <>
+          <p className="popup-message">{info.message}</p>
+          <div className="popup-actions">
+            <button className="btn primary" data-autofocus onClick={() => finish(null)}>OK</button>
+          </div>
+        </>
+      )}
       {info.kind === 'timer-done' && (
         <>
           <p className="popup-message">{info.message}</p>

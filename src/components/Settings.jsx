@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Icon, IconPicker, isEmoji } from './icons.jsx'
-import { COLORS, COLOR_NAMES, averageCycle, cycleHistory, cycleLen, periodLen, DEFAULT_PALETTE, NOTE_COLOR_NAMES, DEFAULT_NOTE_COLORS, hueName, ACCENT_USES, noteBgDefault, DEFAULT_CHECK_COLOR, DEFAULT_NOTE_BG_COLORS, DEFAULT_MENUBAR_COLORS, DEFAULT_START_LABEL, marksList } from '../lib/schema.js'
+import { COLORS, COLOR_NAMES, averageCycle, cycleHistory, cycleLen, periodLen, DEFAULT_PALETTE, NOTE_COLOR_NAMES, DEFAULT_NOTE_COLORS, hueName, ACCENT_USES, noteBgHex, DEFAULT_CHECK_COLOR, DEFAULT_MENUBAR_COLORS, DEFAULT_START_LABEL, marksList } from '../lib/schema.js'
 import { ColorSwatch } from './ColorPicker.jsx'
 import { Chip } from './cells.jsx'
 import { DatePicker } from './DatePicker.jsx'
@@ -9,6 +9,7 @@ import { DAY_NAMES, fmtClock, isoOf, longDate } from '../lib/time.js'
 import { update, replaceData, useStatus, listBackups, readBackup, exportData, fullData, MOD } from '../lib/store.js'
 import { monthMarkdown, quarterMarkdown } from './reportMarkdown.js'
 import { dailyLogCsv } from '../lib/csv.js'
+import { saveMedia } from '../lib/media.js'
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 
@@ -145,7 +146,7 @@ export function Settings({ data, toast, now }) {
         <div className="mini-head">Text Background</div>
         <div className="palette-grid">
           {NOTE_COLOR_NAMES.map((n) => {
-            const v = s.noteBgColors?.[n] || (s.noteColors?.[n] ? noteBgDefault(s.noteColors[n]) : DEFAULT_NOTE_BG_COLORS[n])
+            const v = noteBgHex(s, n)
             return (
               <label key={n} className="palette-item">
                 <ColorSwatch value={v} onChange={(c) => update((d) => { d.settings.noteBgColors = { ...(d.settings.noteBgColors || {}), [n]: COLORS[c] || c } })} />
@@ -272,6 +273,7 @@ export function Settings({ data, toast, now }) {
       </SetCard>
 
       <MenuBarCard />
+      <ThemeCard settings={data.settings} toast={toast} />
 
       <SetCard id="export-data" title={<>Export Data</>} meta={<>Auto backup daily · last 7 kept</>}>
         <p className="help">Everything lives in one plain JSON file on this Mac. The app automatically backs it up into <code>backups/</code> once a day and keeps the last 7 days.</p>
@@ -478,6 +480,48 @@ function MenuBarCard() {
       <div className="inline-form">
         <Toggle on={login} onChange={change} />
         <span className="set-label">Open at login</span>
+      </div>
+    </SetCard>
+  )
+}
+
+function ThemeCard({ settings, toast }) {
+  const fileRef = useRef(null)
+  const font = settings.uiFont
+  const theme = settings.theme === 'light' ? 'light' : 'dark'
+  const kind = font?.kind || 'default'
+  const set = (patch) => update((d) => { d.settings.uiFont = { ...(d.settings.uiFont || {}), ...patch } })
+  const upload = async (file) => {
+    if (!file) return
+    try { set({ kind: 'custom', src: await saveMedia(file), name: file.name.replace(/\.[^.]+$/, '') }) } catch (e) { toast(`Couldn't add font: ${e.message || e}`) }
+  }
+  const name = kind === 'system' ? 'System font' : kind === 'custom' ? font.name || 'No font file yet' : 'Nanum Myeongjo'
+  return (
+    <SetCard id="theme" title={<>Theme</>} meta={<>Appearance and typeface</>}>
+      <div className="mini-head first">Appearance</div>
+      <div className="font-row">
+        <div className="tabs">
+          {[['dark', 'Dark'], ['light', 'Light']].map(([k, label]) => (
+            <button key={k} className={`tab ${theme === k ? 'on' : ''}`} onClick={() => update((d) => { d.settings.theme = k })}>{label}</button>
+          ))}
+        </div>
+      </div>
+      <div className="mini-head">Font</div>
+      <div className="font-current">{name}</div>
+      <div className="font-row">
+        <div className="tabs">
+          {[['default', 'Default'], ['system', 'System'], ['custom', 'Custom']].map(([k, label]) => (
+            <button key={k} className={`tab ${kind === k ? 'on' : ''}`} onClick={() => set({ kind: k })}>{label}</button>
+          ))}
+        </div>
+        {kind === 'custom' && (
+          <>
+            <span className="grow" />
+            <span className="font-hint">.ttf, .otf, .woff or .woff2</span>
+            <button className="btn" onClick={() => fileRef.current.click()}>{font?.src ? 'Replace Font' : 'Upload Font'}</button>
+            <input ref={fileRef} type="file" accept=".ttf,.otf,.woff,.woff2" hidden onChange={(e) => { upload(e.target.files[0]); e.target.value = '' }} />
+          </>
+        )}
       </div>
     </SetCard>
   )

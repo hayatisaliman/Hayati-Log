@@ -4,6 +4,9 @@ import '@fontsource/nanum-myeongjo/latin-400.css'
 import '@fontsource/nanum-myeongjo/latin-700.css'
 import '@fontsource/nanum-myeongjo/latin-800.css'
 import './styles.css'
+import { followTheme } from './lib/theme.js'
+
+followTheme()
 
 const root = createRoot(document.getElementById('root'))
 

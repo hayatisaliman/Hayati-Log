@@ -79,15 +79,15 @@ const hl = (n) => ({ text: `var(--hl-${n})`, background: `var(--hlbg-${n})` })
 
 const theme = {
   colors: {
-    editor: { text: '#f2f0f0', background: '#111111' },
-    menu: { text: '#f2f0f0', background: '#1d1d1d' },
-    tooltip: { text: '#f2f0f0', background: '#262626' },
-    hovered: { text: '#f2f0f0', background: '#2a2a2a' },
+    editor: { text: 'var(--text)', background: 'var(--surface)' },
+    menu: { text: 'var(--text)', background: 'var(--raised)' },
+    tooltip: { text: 'var(--text)', background: 'var(--tooltip)' },
+    hovered: { text: 'var(--text)', background: 'var(--hover-2)' },
     selected: { text: '#ffffff', background: '#1e7cb3' },
-    disabled: { text: '#666666', background: '#1d1d1d' },
-    shadow: 'rgba(0, 0, 0, 0.6)',
-    border: '#333333',
-    sideMenu: '#666666',
+    disabled: { text: 'var(--text-3)', background: 'var(--raised)' },
+    shadow: 'var(--shadow)',
+    border: 'var(--line-2)',
+    sideMenu: 'var(--text-3)',
     highlights: {
       gray: hl('gray'),
       brown: hl('brown'),

@@ -303,7 +303,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             load_data, save_data, load_note, save_note, data_path, list_backups, read_backup, media_dir, save_media, write_export,
             menubar::tray_icons, menubar::tray_watch, menubar::tray_label, menubar::popup_info, menubar::popup_ready, menubar::popup_result,
-            menubar::note_saved, menubar::bar_state, menubar::bar_size, menubar::bar_menu, menubar::get_launch_at_login, menubar::set_launch_at_login
+            menubar::note_saved, menubar::bar_state, menubar::bar_size, menubar::bar_menu, menubar::get_launch_at_login, menubar::set_launch_at_login, menubar::auto_stopped
         ])
         .setup(|app| Ok(menubar::setup(app.handle())?))
         .on_menu_event(menubar::on_menu)

@@ -312,13 +312,15 @@ function MonthBars({ data, year, now, rowOf, work, rest, bind }) {
   const [ref, w] = useWidth(700)
   const months = QUARTERS.flatMap((q) => monthsOf(year, q))
   const totals = months.map((m) => {
-    const sum = (id) => datesOf(m).reduce((t, d) => t + groupMinsOn(data, rowOf, d, now, id), 0)
+    const cap = datesOf(m).length * 24 * 60
+    const sum = (id) => Math.min(cap, datesOf(m).reduce((t, d) => t + groupMinsOn(data, rowOf, d, now, id), 0))
     return { m, work: sum('work'), rest: sum('rest') }
   })
   const H = 230, L = 40, R = 8, T = 12, AX = 44
   const plotH = H - T - AX
   const max = Math.max(10 * 60, ...totals.flatMap((t) => [t.work, t.rest]))
-  const step = max > 200 * 60 ? 100 : max > 80 * 60 ? 40 : max > 40 * 60 ? 20 : 10
+  const base = max > 200 * 60 ? 100 : max > 80 * 60 ? 40 : max > 40 * 60 ? 20 : 10
+  const step = [10, 20, 40, 100, 200].find((k) => k >= base && Math.ceil(max / 60 / k) <= 5)
   const top = Math.ceil(max / 60 / step) * step
   const ticks = Array.from({ length: Math.floor(top / step) + 1 }, (_, i) => i * step)
   const slot = (w - L - R) / 12

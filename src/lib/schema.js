@@ -50,6 +50,29 @@ const hsl = (hex) => {
   const hue = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
   return { h: (hue * 60 + 360) % 360, s: d / (1 - Math.abs(2 * l - 1)), l }
 }
+const hslHex = ({ h, s, l }) => {
+  const a = s * Math.min(l, 1 - l)
+  const f = (n) => { const k = (n + (h || 0) / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)) }
+  return `#${[0, 8, 4].map((n) => Math.round(f(n) * 255).toString(16).padStart(2, '0')).join('')}`
+}
+const luma = (hex) => { const c = rgb(hex).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] }
+const contrast = (a, b) => { const [x, y] = [luma(a), luma(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+const THEME_INK = { dark: { bg: '#111111', text: '#f2f0f0' }, light: { bg: '#fbfbfc', text: '#1d1d1f' } }
+// fitTheme — keeps a colour that reads in this theme; text slides lightness just enough, backgrounds mirror theirs
+export function fitTheme(hex, theme, role = 'text') {
+  if (!/^#[0-9a-f]{3,8}$/i.test(hex || '')) return hex
+  const ink = THEME_INK[theme === 'light' ? 'light' : 'dark']
+  const against = role === 'text' ? ink.bg : ink.text
+  const need = role === 'text' ? 2.7 : 4.5
+  if (contrast(hex, against) >= need) return hex
+  const c = hsl(hex)
+  if (role !== 'text') c.s = Math.min(c.s, 0.55)
+  const dir = luma(against) > 0.5 ? -1 : 1
+  let l = role === 'text' ? c.l : 1 - c.l
+  let out = hslHex({ ...c, l })
+  while (contrast(out, against) < need && l > 0 && l < 1) { l = Math.min(1, Math.max(0, l + dir * 0.02)); out = hslHex({ ...c, l }) }
+  return out
+}
 // hueName — plain colour name for a hex, e.g. 'Dark green'
 export function hueName(hex) {
   const { h, s: sat, l } = hsl(hex)
@@ -63,6 +86,9 @@ export const DEFAULT_NOTE_COLORS = {
   green: '#006a67', blue: '#b8c2ff', purple: '#a66bff', pink: '#f30058',
 }
 export const DEFAULT_NOTE_BG_COLORS = { gray: '#2b2b2b', red: '#461111', orange: '#4a2410', yellow: '#4a4630', green: '#00302e', blue: '#003161' }
+const LIGHT_NOTE_BG_COLORS = { gray: '#e8e8ea', red: '#f6dcdc', orange: '#f9e3d2', yellow: '#fbf0c4', green: '#d3ebe8', blue: '#dbe4f7' }
+const isLightTheme = (settings) => settings?.theme === 'light'
+export const defaultNoteBgColors = (settings) => (isLightTheme(settings) ? LIGHT_NOTE_BG_COLORS : DEFAULT_NOTE_BG_COLORS)
 // nearestNoteColor — retired note colours render as the closest kept one
 const nearestNoteColor = (hex, notes) => {
   const a = hsl(hex)
@@ -75,30 +101,33 @@ const nearestNoteColor = (hex, notes) => {
 }
 
 // noteBgDefault — 22% tint over the editor background, as a hex for display
-export function noteBgDefault(hex) {
+export function noteBgDefault(hex, settings) {
   const a = rgb(hex)
-  const b = rgb('#111111')
+  const b = rgb(isLightTheme(settings) ? '#fbfbfc' : '#111111')
   return `#${a.map((v, i) => Math.round(v * 0.22 + b[i] * 0.78).toString(16).padStart(2, '0')).join('')}`
 }
 export const DEFAULT_CHECK_COLOR = '#1e7cb3'
 // MEMO_BG — memos use the Notes text background colours
 const MEMO_BG = { m1: 'gray', m2: 'red', m5: 'orange', m6: 'yellow', m3: 'green', m4: 'blue' }
 export const MEMO_COLOR_NAMES = Object.keys(MEMO_BG)
-export const noteBgHex = (settings, n) => settings.noteBgColors?.[n] || (settings.noteColors?.[n] ? noteBgDefault(settings.noteColors[n]) : DEFAULT_NOTE_BG_COLORS[n])
+export const noteBgHex = (settings, n) => settings.noteBgColors?.[n] || (settings.noteColors?.[n] ? noteBgDefault(settings.noteColors[n], settings) : defaultNoteBgColors(settings)[n])
 export const memoHex = (settings, m) => noteBgHex(settings, MEMO_BG[m] || 'gray')
 const isLight = (hex) => { const [r, g, b] = rgb(hex); return 0.299 * r + 0.587 * g + 0.114 * b > 150 }
 
 let applied = ''
 export function applyPalette(settings) {
-  const key = JSON.stringify([settings.palette, settings.noteColors, settings.noteBgColors, settings.checkColor, settings.menubarColors])
+  const key = JSON.stringify([settings.palette, settings.noteColors, settings.noteBgColors, settings.checkColor, settings.menubarColors, settings.theme])
   if (key === applied) return
   applied = key
   Object.assign(PALETTE, DEFAULT_PALETTE, settings.palette || {})
   if (typeof document === 'undefined') return
   const root = document.documentElement.style
   for (const n of ['cyan', 'blue', 'green', 'orange', 'red', 'pink']) root.setProperty(`--${n}`, PALETTE[n])
-  const notes = { ...DEFAULT_NOTE_COLORS, ...(settings.noteColors || {}) }
-  const bg = (n) => settings.noteBgColors?.[n] || (settings.noteColors?.[n] || !DEFAULT_NOTE_BG_COLORS[n] ? `color-mix(in srgb, ${notes[n]} 22%, transparent)` : DEFAULT_NOTE_BG_COLORS[n])
+  const theme = settings.theme === 'light' ? 'light' : 'dark'
+  const raw = { ...DEFAULT_NOTE_COLORS, ...(settings.noteColors || {}) }
+  const notes = Object.fromEntries(Object.entries(raw).map(([n, v]) => [n, fitTheme(v, theme)]))
+  const defBg = defaultNoteBgColors(settings)
+  const bg = (n) => fitTheme(settings.noteBgColors?.[n], theme, 'bg') || (settings.noteColors?.[n] || !defBg[n] ? `color-mix(in srgb, ${notes[n]} 22%, transparent)` : defBg[n])
   for (const n of NOTE_COLOR_NAMES) {
     root.setProperty(`--hl-${n}`, notes[n])
     root.setProperty(`--hlbg-${n}`, bg(n))
@@ -112,7 +141,7 @@ export function applyPalette(settings) {
   root.setProperty('--watch', settings.menubarColors?.stopwatch || DEFAULT_MENUBAR_COLORS.stopwatch)
   root.setProperty('--timer', settings.menubarColors?.timer || DEFAULT_MENUBAR_COLORS.timer)
   for (const n of MEMO_COLOR_NAMES) {
-    const hex = memoHex(settings, n)
+    const hex = fitTheme(memoHex(settings, n), theme, 'bg')
     root.setProperty(`--memo-${n}`, hex)
     root.setProperty(`--memo-${n}-text`, isLight(hex) ? '#111111' : '#f2f0f0')
   }

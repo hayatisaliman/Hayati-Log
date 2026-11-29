@@ -7,6 +7,7 @@ import { Table } from './components/Table.jsx'
 import { Sidebar } from './components/Sidebar.jsx'
 import { NotePanel } from './components/NotePanel.jsx'
 import { TimeBlocksPage } from './components/TimeBlocksPage.jsx'
+import { MAX_RUN_MIN, stopDeadline, stopOverdue } from './components/TimeBlocks.jsx'
 import { WeeklyPlan } from './components/WeeklyPlan.jsx'
 import { Chores } from './components/Chores.jsx'
 import { MonthReport } from './components/MonthReport.jsx'
@@ -18,6 +19,8 @@ import { FormatBar } from './components/FormatBar.jsx'
 import { useMenubar } from './lib/menubar.jsx'
 import { useUpdater } from './lib/updater.js'
 import { useNotesEpoch } from './lib/noteFiles.js'
+import { applyFont } from './lib/font.js'
+import { applyTheme } from './lib/theme.js'
 
 function useNow(boundary) {
   const [ts, setTs] = useState(() => Date.now())
@@ -38,8 +41,21 @@ export default function App() {
   const data = useData()
   const notesEpoch = useNotesEpoch()
   applyPalette(data.settings)
+  useEffect(() => { applyFont(data.settings.uiFont) }, [data.settings.uiFont])
+  useEffect(() => { applyTheme(data.settings.theme) }, [data.settings.theme])
   const status = useStatus()
   const now = useNow(rolloverMinute(data))
+  const deadline = useMemo(() => stopDeadline(data), [data.rows])
+  useEffect(() => {
+    if (deadline == null) return
+    const t = setTimeout(() => {
+      const names = stopOverdue()
+      if (!names.length || !('__TAURI_INTERNALS__' in window)) return
+      const message = `"${names.join('", "')}" hit the ${MAX_RUN_MIN / 60}h limit and was stopped, in case it was left running by mistake.`
+      import('@tauri-apps/api/core').then(({ invoke }) => invoke('auto_stopped', { message }))
+    }, Math.max(0, deadline - Date.now() + 1000))
+    return () => clearTimeout(t)
+  }, [deadline])
   const [view, setView] = useState('table')
   const [weekFocus, setWeekFocus] = useState(null)
   const [toasts, setToasts] = useState([])

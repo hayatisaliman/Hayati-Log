@@ -435,6 +435,18 @@ fn paint_title<R: Runtime>(tray: &TrayIcon<R>, text: String, (r, g, b): (f64, f6
 
 fn fire_timer<R: Runtime>(app: &AppHandle<R>, dur: u64) {
     let msg = format!("{} time's up!", fmt_span(dur));
+    ring(app, "Timer", &msg);
+    open_popup(app, json!({ "kind": "timer-done", "title": "Time's up", "message": format!("{msg} How is it going?") }));
+}
+
+// auto_stopped — 42h stopwatch cap hit, reuses the timer alarm and popup
+#[tauri::command]
+pub fn auto_stopped<R: Runtime>(app: AppHandle<R>, message: String) {
+    ring(&app, "Stopwatch", &message);
+    open_popup(&app, json!({ "kind": "timer-stopped", "title": "Time's up", "message": message }));
+}
+
+fn ring<R: Runtime>(app: &AppHandle<R>, title: &str, msg: &str) {
     #[cfg(target_os = "macos")]
     {
         use std::process::Command;
@@ -443,8 +455,7 @@ fn fire_timer<R: Runtime>(app: &AppHandle<R>, dur: u64) {
     }
     #[cfg(windows)]
     crate::taskbar::alarm();
-    let _ = app.notification().builder().title("Timer").body(&msg).show();
-    open_popup(app, json!({ "kind": "timer-done", "title": "Time's up", "message": format!("{msg} How is it going?") }));
+    let _ = app.notification().builder().title(title).body(msg).show();
 }
 
 fn start_timer<R: Runtime>(app: &AppHandle<R>, sec: u64) {
@@ -546,7 +557,8 @@ fn raise_window<R: Runtime>(w: &tauri::WebviewWindow<R>) {
 pub fn open_popup<R: Runtime>(app: &AppHandle<R>, info: Value) {
     {
         let mut st = state(app);
-        if st.popup.as_ref().is_some_and(|p| p["kind"] == "timer-done") && info["kind"] != "timer-done" {
+        let alert = |v: &Value| v["kind"] == "timer-done" || v["kind"] == "timer-stopped";
+        if st.popup.as_ref().is_some_and(alert) && !alert(&info) {
             return;
         }
         st.popup = Some(info.clone());
