@@ -1,4 +1,4 @@
-import { addDays, diffDays, weekday, weekOfMonth, DAY_SHORT } from './time.js'
+import { addDays, diffDays, monthKey, weekday, weekOfMonth, DAY_SHORT } from './time.js'
 import { plainText } from './richText.js'
 
 export const DEFAULT_PALETTE = {
@@ -435,4 +435,36 @@ export function computedValue(field, row, data) {
     case 'cycle': return cycleInfo(row.date, data.settings)
     default: return row.cells[field.id]
   }
+}
+
+// scopedLabels — multi-select labels are listed per month; State keeps one shared list
+export const scopedLabels = (field) => field?.type === 'multi' && field.id !== 'state'
+
+export function monthLabels(data, field, month) {
+  const usedIn = (m) => new Set(data.rows.filter((r) => monthKey(r.date) === m).flatMap((r) => r.cells[field.id] || []))
+  const prev = addDays(`${month}-01`, -1).slice(0, 7)
+  const used = usedIn(month)
+  const before = field.carry ? usedIn(prev) : null
+  return (field.options || []).filter((o) => used.has(o.id) || o.months?.includes(month) || (before && !o.removed?.includes(month) && (before.has(o.id) || o.months?.includes(prev))))
+}
+
+export function keepInMonth(field, ids, month) {
+  for (const o of field.options || []) {
+    if (!ids.includes(o.id)) continue
+    if (!o.months?.includes(month)) o.months = [...(o.months || []), month]
+    if (o.removed) o.removed = o.removed.filter((m) => m !== month)
+  }
+}
+
+export function deleteFromMonth(data, field, id, month) {
+  for (const r of data.rows) {
+    const v = r.cells[field.id]
+    if (monthKey(r.date) !== month || !Array.isArray(v)) continue
+    r.cells[field.id] = v.filter((x) => x !== id)
+    if (!r.cells[field.id].length) delete r.cells[field.id]
+  }
+  const o = field.options.find((x) => x.id === id)
+  o.months = (o.months || []).filter((m) => m !== month)
+  o.removed = [...new Set([...(o.removed || []), month])]
+  if (!o.months.length && !data.rows.some((r) => r.cells[field.id]?.includes(id))) field.options = field.options.filter((x) => x.id !== id)
 }

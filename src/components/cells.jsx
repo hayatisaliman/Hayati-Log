@@ -1,6 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { COLORS, COLOR_NAMES, computedValue, newRow, todoId, cycleInfo, setCycleDay, togglePeriodStart, togglePeriodEnd, wakeMinute, todoAge, rolloverMinute, cellText, textToMixed, todosFromText } from '../lib/schema.js'
-import { addDays, fmtClock, fmtDuration, isNight, logicalToday, nowMinutes, normalizeClock, parseClock, parseDuration, toDate, weekOfMonth, DAY_SHORT } from '../lib/time.js'
+import { COLORS, COLOR_NAMES, computedValue, newRow, todoId, cycleInfo, setCycleDay, togglePeriodStart, togglePeriodEnd, wakeMinute, todoAge, rolloverMinute, cellText, textToMixed, todosFromText, scopedLabels, monthLabels, keepInMonth, deleteFromMonth } from '../lib/schema.js'
+import { addDays, fmtClock, fmtDuration, isNight, logicalToday, monthKey, nowMinutes, normalizeClock, parseClock, parseDuration, toDate, weekOfMonth, DAY_SHORT } from '../lib/time.js'
 import { plainText } from '../lib/richText.js'
 import { CatIcon, blockSec, catMeta, resumePaused, startBlock, stopRunning } from './TimeBlocks.jsx'
 import { update, findRow, findField, useData as useDataSnapshot } from '../lib/store.js'
@@ -585,7 +585,9 @@ export function SelectEditor({ anchor, fieldId, rowId, onClose, value: valueProp
   const field = fieldId ? findField(data, fieldId) : null
   const row = rowId ? findRow(data, rowId) : null
   const multi = multiProp ?? field?.type === 'multi'
-  const options = optionsProp ?? field?.options ?? []
+  const all = optionsProp ?? field?.options ?? []
+  const month = !optionsProp && !onChange && row && scopedLabels(field) ? monthKey(row.date) : null
+  const options = month ? monthLabels(data, field, month) : all
   const raw = valueProp !== undefined ? valueProp : row?.cells[fieldId]
   const value = Array.isArray(raw) ? raw : raw ? [raw] : []
   const [q, setQ] = useState('')
@@ -609,7 +611,13 @@ export function SelectEditor({ anchor, fieldId, rowId, onClose, value: valueProp
 
   const set = (ids) => {
     if (onChange) return onChange(multi ? ids : ids[0] ?? null)
-    setCell(rowId, fieldId, multi ? ids : ids[0] ?? null)
+    if (!month) return setCell(rowId, fieldId, multi ? ids : ids[0] ?? null)
+    update((d) => {
+      const r = findRow(d, rowId)
+      if (ids.length) r.cells[fieldId] = ids
+      else delete r.cells[fieldId]
+      keepInMonth(findField(d, fieldId), [...value, ...ids], month)
+    })
   }
   const toggle = (id) => {
     if (multi) { set(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]); setQ(''); setHi(0) }
@@ -617,12 +625,14 @@ export function SelectEditor({ anchor, fieldId, rowId, onClose, value: valueProp
   }
   const create = (name) => {
     if (onCreate) { const id = onCreate(name); if (id) toggle(id); setQ(''); return }
-    const color = COLOR_NAMES[(options.length + 2) % COLOR_NAMES.length]
+    const hidden = month && all.find((o) => o.name.toLowerCase() === name.toLowerCase())
+    if (hidden) { toggle(hidden.id); return }
+    const color = COLOR_NAMES[(all.length + 2) % COLOR_NAMES.length]
     let id = slug(name)
-    while (options.some((o) => o.id === id)) id += '-x'
+    while (all.some((o) => o.id === id)) id += '-x'
     update((d) => { findField(d, fieldId).options = [...(findField(d, fieldId).options || []), { id, name, color }] })
-    if (multi) setCell(rowId, fieldId, [...value, id])
-    else { setCell(rowId, fieldId, id); onClose() }
+    set(multi ? [...value, id] : [id])
+    if (!multi) onClose()
     setQ('')
   }
   const list = options.filter((o) => !value.includes(o.id) && o.name.toLowerCase().includes(q.toLowerCase()))
@@ -673,14 +683,14 @@ export function SelectEditor({ anchor, fieldId, rowId, onClose, value: valueProp
         {!options.length && !q && <div className="empty-note">No labels</div>}
       </div>
       {editing && fieldId && (
-        <OptionEditor anchor={editing.el} fieldId={fieldId} optionId={editing.id} onClose={() => setEditing(null)} />
+        <OptionEditor anchor={editing.el} fieldId={fieldId} optionId={editing.id} month={month} onClose={() => setEditing(null)} />
       )}
       {editing && onEditOption && onEditOption(editing, () => setEditing(null))}
     </Popover>
   )
 }
 
-function OptionEditor({ anchor, fieldId, optionId, onClose }) {
+function OptionEditor({ anchor, fieldId, optionId, onClose, month }) {
   const data = useDataSnapshot()
   const field = findField(data, fieldId)
   const o = field?.options?.find((x) => x.id === optionId)
@@ -710,6 +720,7 @@ function OptionEditor({ anchor, fieldId, optionId, onClose }) {
         <button className="menu-item danger" onClick={() => {
           update((d) => {
             const f = findField(d, fieldId)
+            if (month) { deleteFromMonth(d, f, optionId, month); pruneGroups(f); return }
             f.options = f.options.filter((x) => x.id !== optionId)
             pruneGroups(f)
             for (const r of d.rows) {
@@ -719,7 +730,7 @@ function OptionEditor({ anchor, fieldId, optionId, onClose }) {
             }
           })
           onClose()
-        }}>Delete label</button>
+        }}>{month ? 'Delete from this month' : 'Delete label'}</button>
       </div>
       {groupEl && <GroupMenu anchor={groupEl} field={field} option={o} onClose={() => setGroupEl(null)} />}
     </Popover>

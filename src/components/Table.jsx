@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FieldIcon, Icon, IconPicker } from './icons.jsx'
-import { FIELD_TYPES, EDITABLE_TYPES, todosFromText, textToMixed } from '../lib/schema.js'
+import { FIELD_TYPES, EDITABLE_TYPES, todosFromText, textToMixed, scopedLabels } from '../lib/schema.js'
 import { fmtClock } from '../lib/time.js'
 import { update, findField } from '../lib/store.js'
 
@@ -349,6 +349,13 @@ function HeaderMenu({ menu, data, view, setView, onClose }) {
           <span>Type</span>
           <span className="menu-hint">{FIELD_TYPES[field.type]?.label} ›</span>
         </button>
+        {scopedLabels(field) && (
+          <div className="menu-item report-toggle" title="Also offer last month's labels" onClick={() => update((d) => { const f = findField(d, field.id); if (f.carry) delete f.carry; else f.carry = true })}>
+            <span className="menu-icon"><Icon name="refresh" /></span>
+            <span>Carry forward</span>
+            <span className="menu-hint"><Toggle on={!!field.carry} onChange={() => {}} /></span>
+          </div>
+        )}
         {REPORT_TYPES.includes(field.type) && (
           <div className="menu-item report-toggle" onClick={() => update((d) => { const f = findField(d, field.id); if (f.report) delete f.report; else f.report = true })}>
             <span className="menu-icon"><Icon name="chart" /></span>
