@@ -18,6 +18,9 @@ const countWords = (t) => (t?.trim() ? t.trim().split(/\s+/).length : 0)
 const FS_DEFAULT = 15
 const FS_MIN = 12
 const FS_MAX = 22
+const CW_DEFAULT = 70
+const CW_MIN = 40
+const CW_MAX = 100
 const fmtTime = (ts) => { const d = new Date(ts); return fmtClock(d.getHours() * 60 + d.getMinutes()) }
 
 export function NotePanel({ data, noteId, onClose, focusTitle, width, setWidth, toast, full, setFull }) {
@@ -91,6 +94,9 @@ export function NotePanel({ data, noteId, onClose, focusTitle, width, setWidth, 
   const fs = note.fontSize || FS_DEFAULT
   const setFs = (v) => update((d) => { const n = d.notes.find((x) => x.id === note.id); if (!n) return; if (v === FS_DEFAULT) delete n.fontSize; else n.fontSize = v })
 
+  const cw = data.settings.noteWidth || CW_DEFAULT
+  const setCw = (v) => update((d) => { if (v === CW_DEFAULT) delete d.settings.noteWidth; else d.settings.noteWidth = v })
+
   const group = data.noteGroups.find((g) => g.id === note.group)
 
   return (
@@ -111,7 +117,7 @@ export function NotePanel({ data, noteId, onClose, focusTitle, width, setWidth, 
         <button className="icon-btn" title="Close" onClick={() => { flush(); onClose() }}>✕</button>
       </div>
       <div className="note-scroll">
-        <article className="journal" style={{ '--note-fs': `${fs}px` }}>
+        <article className="journal" style={{ '--note-fs': `${fs}px`, ...(full && { maxWidth: `${cw}%` }) }}>
           <div className="journal-date">{fmtDate(note.created)}</div>
           <RichInput
             inputRef={titleRef}
@@ -145,6 +151,14 @@ export function NotePanel({ data, noteId, onClose, focusTitle, width, setWidth, 
             <button className="note-fs-val num" title="Reset to default" onClick={() => setFs(FS_DEFAULT)}>{fs}</button>
             <button className="icon-btn" title="Larger" disabled={fs >= FS_MAX} onClick={() => setFs(Math.min(FS_MAX, fs + 0.5))}>+</button>
           </div>
+          {full && (
+            <div className="note-fs-row" title="Width of the text in full width, for all notes">
+              <span className="grow">Center width</span>
+              <button className="icon-btn" title="Narrower" disabled={cw <= CW_MIN} onClick={() => setCw(Math.max(CW_MIN, cw - 5))}>−</button>
+              <button className="note-fs-val num" title="Reset to default" onClick={() => setCw(CW_DEFAULT)}>{cw}%</button>
+              <button className="icon-btn" title="Wider" disabled={cw >= CW_MAX} onClick={() => setCw(Math.min(CW_MAX, cw + 5))}>+</button>
+            </div>
+          )}
           <div className="menu-sep" />
           <Menu onPick={() => setMenu(null)} items={[
             ...(data.noteGroups.some((g) => g.id !== note.group) ? [{ icon: 'arrow-right', label: 'Move to', sub: data.noteGroups.filter((g) => g.id !== note.group).map((g) => ({ label: g.name, run: () => { flush(); moveNote(note.id, { group: g.id }) } })) }] : []),
